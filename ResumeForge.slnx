@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ResumeForge.Application/ResumeForge.Application.csproj" />
+    <Project Path="src/ResumeForge.Domain/ResumeForge.Domain.csproj" />
+    <Project Path="src/ResumeForge.Infrastructure/ResumeForge.Infrastructure.csproj" />
+    <Project Path="src/ResumeForge.Web/ResumeForge.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ResumeForge.IntegrationTests/ResumeForge.IntegrationTests.csproj" />
+    <Project Path="tests/ResumeForge.UnitTests/ResumeForge.UnitTests.csproj" />
+  </Folder>
+</Solution>

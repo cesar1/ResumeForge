@@ -1,0 +1,12 @@
+<Project>
+  <!-- Shared settings for every project in the solution. -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Template-generated Identity code doesn't meet every recommended rule; keep the build strict but practical. -->
+    <NoWarn>$(NoWarn);CA1515;CA1707;CA1848;CA2007</NoWarn>
+  </PropertyGroup>
+</Project>

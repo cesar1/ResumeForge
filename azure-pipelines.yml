@@ -1,0 +1,69 @@
+# ResumeForge CI — milestone 1: build + test + coverage on every push/PR to main.
+# Deploy stages (Dev slot → Prod with approval) are added in milestone 6.
+
+trigger:
+  branches:
+    include: [main]
+
+pr:
+  branches:
+    include: [main]
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  buildConfiguration: Release
+  solution: ResumeForge.slnx
+
+stages:
+  - stage: Build
+    displayName: Build & test
+    jobs:
+      - job: build
+        displayName: Build, test, coverage
+        steps:
+          - task: UseDotNet@2
+            displayName: Use .NET SDK from global.json
+            inputs:
+              packageType: sdk
+              useGlobalJson: true
+
+          - script: dotnet restore $(solution)
+            displayName: Restore
+
+          - script: dotnet build $(solution) --configuration $(buildConfiguration) --no-restore
+            displayName: Build (warnings are errors)
+
+          - script: >
+              dotnet test $(solution)
+              --configuration $(buildConfiguration) --no-build
+              --logger trx --results-directory $(Agent.TempDirectory)/TestResults
+              --collect "XPlat Code Coverage"
+            displayName: Test
+
+          - task: PublishTestResults@2
+            displayName: Publish test results
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: VSTest
+              testResultsFiles: $(Agent.TempDirectory)/TestResults/**/*.trx
+
+          - task: PublishCodeCoverageResults@2
+            displayName: Publish coverage
+            condition: succeededOrFailed()
+            inputs:
+              summaryFileLocation: $(Agent.TempDirectory)/TestResults/**/coverage.cobertura.xml
+
+          - script: dotnet list $(solution) package --vulnerable --include-transitive
+            displayName: Check for vulnerable packages
+
+          - script: >
+              dotnet publish src/ResumeForge.Web/ResumeForge.Web.csproj
+              --configuration $(buildConfiguration) --no-build
+              --output $(Build.ArtifactStagingDirectory)/web
+            displayName: Publish web app
+
+          - publish: $(Build.ArtifactStagingDirectory)/web
+            artifact: web
+            displayName: Upload web artifact
