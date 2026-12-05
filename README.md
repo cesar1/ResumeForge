@@ -8,7 +8,7 @@ Built with C# / .NET 10, Blazor, SQL Server and Azure DevOps.
 
 > **Status:** Milestone 1 — solution skeleton and CI. See [Roadmap](#roadmap).
 
-<!-- Build badge: added once the Azure Pipeline is connected -->
+[![Build Status](https://dev.azure.com/cesareozavala/ResumeForge/_apis/build/status/cesar1.ResumeForge?branchName=main)](https://dev.azure.com/cesareozavala/ResumeForge/_build/latest?definitionId=1&branchName=main)
 
 ### Where things live
 | | |
