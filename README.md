@@ -8,6 +8,16 @@ Built with C# / .NET 10, Blazor, SQL Server and Azure DevOps.
 
 > **Status:** Milestone 1 — solution skeleton and CI. See [Roadmap](#roadmap).
 
+<!-- Build badge: added once the Azure Pipeline is connected -->
+
+### Where things live
+| | |
+|---|---|
+| Source code | GitHub — this repository (public) |
+| Work tracking (Boards) | Azure DevOps — `cesareozavala/ResumeForge` (private; screenshots in `docs/`) |
+| CI/CD (Pipelines) | Azure DevOps, building from this repo via [`azure-pipelines.yml`](azure-pipelines.yml) |
+| Hosting | Azure App Service + Azure SQL |
+
 ## Skills demonstrated
 
 | Skill | Where to look |
