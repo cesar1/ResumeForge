@@ -1,7 +1,19 @@
 ﻿@page "/"
 
-<PageTitle>Home</PageTitle>
+<PageTitle>ResumeForge</PageTitle>
 
-<h1>Hello, world!</h1>
+<h1>ResumeForge</h1>
 
-Welcome to your new app.
+<p class="lead">
+    Enter your career history once, then build tailored resumes from it.
+</p>
+
+<AuthorizeView>
+    <Authorized>
+        <a class="btn btn-primary" href="profile">Go to my profile</a>
+    </Authorized>
+    <NotAuthorized>
+        <a class="btn btn-primary" href="Account/Register">Create an account</a>
+        <a class="btn btn-outline-secondary ms-2" href="Account/Login">Sign in</a>
+    </NotAuthorized>
+</AuthorizeView>
