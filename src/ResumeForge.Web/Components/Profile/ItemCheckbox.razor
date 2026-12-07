@@ -1,0 +1,21 @@
+@* One "include this item" checkbox in the resume editor. *@
+
+<div class="form-check @(Small ? "small" : "")">
+    <input class="form-check-input" type="checkbox" id="@id" checked="@Checked" disabled="@Disabled"
+           @onchange="e => OnChange.InvokeAsync(e.Value is true)" />
+    <label class="form-check-label @(Disabled ? "text-muted" : "")" for="@id">
+        @Label
+        @if (!string.IsNullOrEmpty(Detail)) { <small class="text-muted ms-1">@Detail</small> }
+    </label>
+</div>
+
+@code {
+    private readonly string id = $"chk-{Guid.NewGuid():N}";
+
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string? Detail { get; set; }
+    [Parameter] public bool Checked { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool Small { get; set; }
+    [Parameter] public EventCallback<bool> OnChange { get; set; }
+}

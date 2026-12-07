@@ -1,0 +1,113 @@
+@page "/resumes"
+@using Microsoft.AspNetCore.Authorization
+@using ResumeForge.Application.Resumes
+@using ResumeForge.Domain.Common
+@using ResumeForge.Domain.Resumes
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IResumeService Resumes
+@inject IProfileService Profiles
+@inject NavigationManager Nav
+
+<PageTitle>My Resumes · ResumeForge</PageTitle>
+
+<h1 class="mb-1">My Resumes</h1>
+<p class="text-muted">Each resume is a saved selection from your profile, e.g. one per job you apply for.</p>
+
+@if (loading)
+{
+    <p role="status">Loading…</p>
+}
+else if (!hasProfile)
+{
+    <div class="alert alert-info">
+        Resumes are built from your profile. <a href="profile">Create your profile</a> first.
+    </div>
+}
+else
+{
+    <section class="card mb-4" aria-labelledby="new-heading">
+        <div class="card-header"><h2 id="new-heading" class="h5 mb-0">New resume</h2></div>
+        <div class="card-body">
+            <ErrorAlert Message="@error" />
+            <EditForm Model="form" OnValidSubmit="CreateAsync" FormName="new-resume">
+                <DataAnnotationsValidator />
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-6">
+                        <label class="form-label" for="title">Name</label>
+                        <InputText id="title" class="form-control" @bind-Value="form.Title" placeholder="Acme – Backend Developer" />
+                        <ValidationMessage For="() => form.Title" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="template">Template</label>
+                        <InputSelect id="template" class="form-select" @bind-Value="form.Template">
+                            @foreach (var t in Enum.GetValues<ResumeTemplate>())
+                            {
+                                <option value="@t">@t</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-primary w-100" disabled="@busy">Create</button>
+                    </div>
+                </div>
+                <div class="form-text">It starts with everything from your profile; you then untick what this job doesn't need.</div>
+            </EditForm>
+        </div>
+    </section>
+
+    @if (resumes.Count == 0)
+    {
+        <p class="text-muted">No resumes yet.</p>
+    }
+    else
+    {
+        <div class="list-group">
+            @foreach (var r in resumes)
+            {
+                <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" href="@($"resumes/{r.Id}")" @key="r.Id">
+                    <span>
+                        <strong>@r.Title</strong>
+                        <small class="text-muted ms-2">@r.Template · @r.ItemCount items</small>
+                    </span>
+                    <small class="text-muted">Updated @r.UpdatedUtc.ToLocalTime().ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)</small>
+                </a>
+            }
+        </div>
+    }
+}
+
+@code {
+    private bool loading = true;
+    private bool busy;
+    private bool hasProfile;
+    private string? error;
+    private IReadOnlyList<ResumeVersionSummary> resumes = [];
+    private ResumeVersionInput form = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        hasProfile = await Profiles.GetMyProfileAsync() is not null;
+        resumes = await Resumes.ListAsync();
+        loading = false;
+    }
+
+    private async Task CreateAsync()
+    {
+        busy = true;
+        error = null;
+        try
+        {
+            var created = await Resumes.CreateAsync(form.Title, form.Template);
+            Nav.NavigateTo($"resumes/{created.Id}");
+        }
+        catch (DomainValidationException ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}
