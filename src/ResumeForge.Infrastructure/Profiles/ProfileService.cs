@@ -148,24 +148,8 @@ internal sealed class ProfileService(
         return ProfileView.From(profile);
     }
 
-    /// <summary>
-    /// The one place resume data is read. The <c>UserId</c> filter is what keeps users apart:
-    /// every section is reached through this profile, so an ID from another user's data is simply
-    /// not found.
-    /// </summary>
-    private static Task<Profile?> LoadAsync(ApplicationDbContext db, string userId, bool tracking, CancellationToken ct)
-    {
-        var query = db.Profiles
-            .Where(p => p.UserId == userId)
-            .Include(p => p.WorkExperiences).ThenInclude(w => w.Bullets)
-            .Include(p => p.Educations)
-            .Include(p => p.Skills)
-            .Include(p => p.Certifications)
-            .Include(p => p.Projects)
-            .AsSplitQuery(); // one query per section instead of one huge joined result
-
-        return (tracking ? query : query.AsNoTracking()).SingleOrDefaultAsync(ct);
-    }
+    private static Task<Profile?> LoadAsync(ApplicationDbContext db, string userId, bool tracking, CancellationToken ct) =>
+        ProfileQueries.LoadForUserAsync(db, userId, tracking, ct);
 
     private static async Task SaveAsync(ApplicationDbContext db, CancellationToken ct)
     {

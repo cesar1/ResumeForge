@@ -2,7 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ResumeForge.Application.Profiles;
 using ResumeForge.Infrastructure.Persistence;
+using ResumeForge.Application.Resumes;
 using ResumeForge.Infrastructure.Profiles;
+using ResumeForge.Infrastructure.Resumes;
 
 namespace ResumeForge.Infrastructure;
 
@@ -21,6 +23,8 @@ public static class DependencyInjection
 
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IProfileService, ProfileService>();
+        services.AddScoped<IResumeService, ResumeService>();
+        services.AddSingleton<IResumePdfRenderer, QuestPdfResumeRenderer>();
         return services;
     }
 }

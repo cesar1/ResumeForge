@@ -1,0 +1,185 @@
+@page "/resumes/{Id:int}"
+@using Microsoft.AspNetCore.Authorization
+@using ResumeForge.Application.Resumes
+@using ResumeForge.Domain.Common
+@using ResumeForge.Domain.Resumes
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IResumeService Resumes
+@inject IProfileService Profiles
+@inject NavigationManager Nav
+
+<PageTitle>@(saved?.Title ?? "Resume") · ResumeForge</PageTitle>
+
+@if (notFound)
+{
+    <h1>Resume not found</h1>
+    <p>It may have been deleted. <a href="resumes">Back to My Resumes</a></p>
+}
+else if (saved is null || profile is null)
+{
+    <p role="status">Loading…</p>
+}
+else
+{
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="mb-0">@saved.Title</h1>
+        <div>
+            <a class="btn btn-outline-primary" href="@($"resumes/{Id}/pdf?download=true")" download>Download PDF</a>
+            <a class="btn btn-link" href="resumes">All resumes</a>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <EditForm Model="form" OnValidSubmit="SaveAsync" FormName="resume">
+                <DataAnnotationsValidator />
+                <ErrorAlert Message="@error" />
+
+                <div class="mb-3">
+                    <label class="form-label" for="title">Name</label>
+                    <InputText id="title" class="form-control" @bind-Value="form.Title" @bind-Value:after="MarkDirty" />
+                    <ValidationMessage For="() => form.Title" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="template">Template</label>
+                    <InputSelect id="template" class="form-select" @bind-Value="form.Template" @bind-Value:after="MarkDirty">
+                        @foreach (var t in Enum.GetValues<ResumeTemplate>())
+                        {
+                            <option value="@t">@t</option>
+                        }
+                    </InputSelect>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center">
+                    <h2 class="h6 mb-0">What to include</h2>
+                    <span>
+                        <button type="button" class="btn btn-sm btn-link" @onclick="SelectAll">All</button>
+                        <button type="button" class="btn btn-sm btn-link" @onclick="SelectNone">None</button>
+                    </span>
+                </div>
+
+                <fieldset class="border rounded p-2 mb-3" style="max-height: 60vh; overflow-y: auto">
+                    <legend class="visually-hidden">Items to include on this resume</legend>
+
+                    @if (profile.WorkExperiences.Count > 0)
+                    {
+                        <h3 class="h6 mt-1">Experience</h3>
+                        @foreach (var job in profile.WorkExperiences)
+                        {
+                            var jobRef = new ResumeItemRef(ResumeItemType.WorkExperience, job.Id);
+                            <ItemCheckbox Label="@($"{job.JobTitle} — {job.Employer}")" Detail="@job.Period" Checked="form.Items.Contains(jobRef)" OnChange="on => Toggle(jobRef, on)" />
+                            <div class="ms-4">
+                                @foreach (var bullet in job.Bullets)
+                                {
+                                    var bRef = new ResumeItemRef(ResumeItemType.Bullet, bullet.Id);
+                                    <ItemCheckbox Label="@bullet.Text" Small="true" Disabled="!form.Items.Contains(jobRef)"
+                                                  Checked="form.Items.Contains(bRef)" OnChange="on => Toggle(bRef, on)" />
+                                }
+                            </div>
+                        }
+                    }
+                    @Group("Skills", profile.Skills.Select(s => (new ResumeItemRef(ResumeItemType.Skill, s.Id), s.Name, s.Category)))
+                    @Group("Education", profile.Educations.Select(e => (new ResumeItemRef(ResumeItemType.Education, e.Id), e.Institution, e.Degree)))
+                    @Group("Certifications", profile.Certifications.Select(c => (new ResumeItemRef(ResumeItemType.Certification, c.Id), c.Name, c.Issuer)))
+                    @Group("Projects", profile.Projects.Select(p => (new ResumeItemRef(ResumeItemType.Project, p.Id), p.Name, (string?)null)))
+                </fieldset>
+
+                <button type="submit" class="btn btn-primary" disabled="@(busy || !dirty)">
+                    @(dirty ? "Save & update preview" : "Saved")
+                </button>
+                <span class="ms-2">
+                    @if (confirmDelete)
+                    {
+                        <span class="text-danger me-1">Delete this resume?</span>
+                        <button type="button" class="btn btn-danger btn-sm" @onclick="DeleteAsync">Yes, delete</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => confirmDelete = false">Cancel</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => confirmDelete = true">Delete resume</button>
+                    }
+                </span>
+            </EditForm>
+        </div>
+
+        <div class="col-lg-7">
+            <h2 class="visually-hidden">Preview</h2>
+            @* The preview is the real PDF, so what you see is exactly what you download. *@
+            <iframe title="Resume preview" class="w-100 border rounded" style="height: 80vh"
+                    src="@($"resumes/{Id}/pdf?v={previewStamp}")"></iframe>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private ProfileView? profile;
+    private ResumeVersionView? saved;
+    private ResumeVersionInput form = new();
+    private bool notFound, busy, dirty, confirmDelete;
+    private string? error;
+    private int previewStamp;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            profile = await Profiles.GetMyProfileAsync();
+            saved = await Resumes.GetAsync(Id);
+            form = saved.ToInput();
+            dirty = false;
+        }
+        catch (NotFoundException)
+        {
+            notFound = true;
+        }
+    }
+
+    private void MarkDirty() => dirty = true;
+
+    private void Toggle(ResumeItemRef item, bool on)
+    {
+        if (on) { form.Items.Add(item); } else { form.Items.Remove(item); }
+        dirty = true;
+    }
+
+    private void SelectAll() { form.Items = [.. ResumeSelection.AllItems(profile!)]; dirty = true; }
+    private void SelectNone() { form.Items = []; dirty = true; }
+
+    private async Task SaveAsync()
+    {
+        busy = true;
+        error = null;
+        try
+        {
+            saved = await Resumes.UpdateAsync(Id, form);
+            form = saved.ToInput();
+            dirty = false;
+            previewStamp++; // new URL → the iframe reloads the PDF
+        }
+        catch (DomainValidationException ex) { error = ex.Message; }
+        catch (NotFoundException) { notFound = true; }
+        finally { busy = false; }
+    }
+
+    private async Task DeleteAsync()
+    {
+        await Resumes.DeleteAsync(Id);
+        Nav.NavigateTo("resumes");
+    }
+
+    private RenderFragment Group(string heading, IEnumerable<(ResumeItemRef Ref, string Label, string? Detail)> items) => __builder =>
+    {
+        var list = items.ToList();
+        if (list.Count > 0)
+        {
+            <h3 class="h6 mt-3">@heading</h3>
+            @foreach (var item in list)
+            {
+                <ItemCheckbox Label="@item.Label" Detail="@item.Detail" Checked="form.Items.Contains(item.Ref)" OnChange="on => Toggle(item.Ref, on)" />
+            }
+        }
+    };
+}

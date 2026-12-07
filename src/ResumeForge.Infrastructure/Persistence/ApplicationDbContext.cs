@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using ResumeForge.Domain.Profiles;
+using ResumeForge.Domain.Resumes;
 
 namespace ResumeForge.Infrastructure.Persistence;
 
@@ -9,6 +10,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     : IdentityDbContext<ApplicationUser>(options)
 {
     public DbSet<Profile> Profiles => Set<Profile>();
+    public DbSet<ResumeVersion> ResumeVersions => Set<ResumeVersion>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

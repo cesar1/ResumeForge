@@ -26,7 +26,9 @@ builder.Services.AddAuthentication(options =>
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 builder.Services.AddInfrastructure(connectionString);
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, AuthenticationStateCurrentUser>();
+builder.Services.AddControllers(); // MVC controllers, e.g. the resume PDF download
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
@@ -68,6 +70,7 @@ app.MapRazorComponents<App>()
 // Add additional endpoints required by the Identity /Account Razor components.
 app.MapAdditionalIdentityEndpoints();
 
+app.MapControllers();
 app.MapHealthChecks("/health");
 
 app.Run();
