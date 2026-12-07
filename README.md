@@ -6,7 +6,7 @@ every suggestion before it's saved. Export to PDF.
 
 Built with C# / .NET 10, Blazor, SQL Server and Azure DevOps.
 
-> **Status:** Milestone 2 — sign-in and the profile editor work end to end. See [Roadmap](#roadmap).
+> **Status:** Milestone 3 — sign-in, the profile editor, and named resume versions with live PDF preview and download work end to end. See [Roadmap](#roadmap).
 
 [![Build Status](https://dev.azure.com/cesareozavala/ResumeForge/_apis/build/status/cesar1.ResumeForge?branchName=main)](https://dev.azure.com/cesareozavala/ResumeForge/_build/latest?definitionId=1&branchName=main)
 
@@ -23,7 +23,7 @@ Built with C# / .NET 10, Blazor, SQL Server and Azure DevOps.
 | Skill | Where to look |
 |---|---|
 | C#, .NET | Layered solution (`src/`), records, async/await, DI, nullable reference types, warnings-as-errors |
-| ASP.NET / Blazor | `src/ResumeForge.Web` — Blazor Web App (Interactive Server) + minimal-API endpoints (`/health`) |
+| ASP.NET / Blazor / MVC | `src/ResumeForge.Web` — Blazor Web App (Interactive Server); MVC controller for PDF download (`Controllers/ResumesController.cs`); minimal-API `/health` |
 | SQL Server & DB design | EF Core code-first schema, migrations, check constraints, indexes, rowversion concurrency — see [`docs/database.md`](docs/database.md) (ERD + design decisions) |
 | SDLC | Azure Boards epics/stories/sprints, Definition of Done, release notes |
 | Git | Branch policies, PR-only merges to `main`, Conventional Commits, release tags |
@@ -58,13 +58,16 @@ dotnet test ResumeForge.slnx             # integration tests create and drop the
 dotnet run --project src/ResumeForge.Web # then open http://localhost:5182, register, and go to My Profile
 ```
 
+PDFs are generated with [QuestPDF](https://www.questpdf.com/) under its free Community license (fine for
+individuals and companies under $1M annual revenue).
+
 Local accounts don't send real email yet: after registering, use the "Click here to confirm your account" link on the confirmation page.
 
 ## Roadmap
 
 1. ✅ Solution skeleton, CI pipeline, first tests
 2. ✅ Domain model, SQL Server schema, Identity, profile editor
-3. Resume preview and PDF export
+3. ✅ Resume versions, live preview and PDF export
 4. Claude integration: summary, bullet rewrite, tailor-to-job
 5. Security hardening and `SECURITY.md`
 6. Azure deployment, monitoring, full docs

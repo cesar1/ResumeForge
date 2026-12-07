@@ -14,6 +14,8 @@ erDiagram
     Profiles ||--o{ Skills : has
     Profiles ||--o{ Certifications : has
     Profiles ||--o{ Projects : has
+    Profiles ||--o{ ResumeVersions : has
+    ResumeVersions ||--o{ ResumeVersionItems : includes
 
     Profiles {
         int Id PK
@@ -81,6 +83,19 @@ erDiagram
         nvarchar300 Url
         int SortOrder
     }
+    ResumeVersions {
+        int Id PK
+        int ProfileId FK
+        nvarchar100 Title
+        nvarchar20 Template "Classic | Modern"
+        datetime2 CreatedUtc
+        datetime2 UpdatedUtc
+    }
+    ResumeVersionItems {
+        int ResumeVersionId PK,FK
+        nvarchar20 Type PK "WorkExperience, Bullet, Skill..."
+        int ItemId PK "Id in the table named by Type"
+    }
 ```
 
 ## Constraints and indexes
@@ -95,6 +110,8 @@ erDiagram
 | `CK_Educations_EndAfterStart`, `CK_Certifications_ExpiresAfterIssued` | Same rule where both dates are optional |
 | Foreign keys, `ON DELETE CASCADE` | Deleting an account removes its profile and everything under it |
 | `Profiles.RowVersion` | Optimistic concurrency: a save based on stale data fails instead of overwriting |
+| `IX_ResumeVersions_ProfileId` | Listing "my resumes" |
+| `PK_ResumeVersionItems (ResumeVersionId, Type, ItemId)` | An item can only be selected once per resume; the key doubles as the lookup index |
 
 ## Design decisions
 
@@ -113,6 +130,16 @@ erDiagram
 - **Explicit column lengths everywhere** (shared constants in `FieldLengths.cs`) instead of `nvarchar(max)`,
   so the forms, the domain and the database agree, and oversized input is rejected early.
 - **Minimal personal data.** City-level location only; nothing a resume doesn't need.
+- **A resume version is a selection, not a copy.** `ResumeVersions` stores a title, a template and which
+  profile items to include; the PDF is rendered from the live profile. Fixing a typo in the profile fixes
+  every resume, and there is no duplicated text to drift out of sync.
+- **Polymorphic item references (`Type` + `ItemId`) instead of six join tables.** The trade-off: SQL Server
+  can't enforce a foreign key on `ItemId`. That is handled in code instead — saving keeps only IDs that exist
+  in the signed-in user's own profile, and rendering ignores IDs whose item has since been deleted
+  (covered by `ResumeServiceTests`). Real foreign keys from six tables back to one profile would also hit
+  SQL Server's "multiple cascade paths" restriction.
+- **New resumes start with everything selected**; you untick what a given job doesn't need. A bullet only
+  appears when its job is selected too.
 
 ## Working with migrations
 
