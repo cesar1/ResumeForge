@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Primitives;
 using ResumeForge.Web.Components.Account.Pages;
 using ResumeForge.Web.Components.Account.Pages.Manage;
-using ResumeForge.Web.Data;
+using ResumeForge.Infrastructure.Persistence;
 
 namespace Microsoft.AspNetCore.Routing;
 
