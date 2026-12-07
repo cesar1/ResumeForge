@@ -473,6 +473,40 @@ namespace ResumeForge.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ResumeForge.Domain.Resumes.ResumeVersion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ProfileId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Template")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId");
+
+                    b.ToTable("ResumeVersions", (string)null);
+                });
+
             modelBuilder.Entity("ResumeForge.Infrastructure.Persistence.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -696,6 +730,37 @@ namespace ResumeForge.Infrastructure.Persistence.Migrations
                         .WithMany("WorkExperiences")
                         .HasForeignKey("ProfileId")
                         .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("ResumeForge.Domain.Resumes.ResumeVersion", b =>
+                {
+                    b.HasOne("ResumeForge.Domain.Profiles.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.OwnsMany("ResumeForge.Domain.Resumes.ResumeVersionItem", "Items", b1 =>
+                        {
+                            b1.Property<int>("ResumeVersionId")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("Type")
+                                .HasMaxLength(20)
+                                .HasColumnType("nvarchar(20)");
+
+                            b1.Property<int>("ItemId")
+                                .HasColumnType("int");
+
+                            b1.HasKey("ResumeVersionId", "Type", "ItemId");
+
+                            b1.ToTable("ResumeVersionItems", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ResumeVersionId");
+                        });
+
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("ResumeForge.Domain.Profiles.Profile", b =>
