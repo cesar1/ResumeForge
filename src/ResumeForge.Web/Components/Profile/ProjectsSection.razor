@@ -1,0 +1,81 @@
+@inherits SectionBase
+
+<section class="card mb-4" aria-labelledby="projects-heading">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h2 id="projects-heading" class="h5 mb-0">Projects</h2>
+        <button type="button" class="btn btn-sm btn-primary" disabled="@(editingId is not null)" @onclick="StartAdd">Add project</button>
+    </div>
+    <div class="card-body">
+        <ErrorAlert Message="@Error" />
+        @if (editingId == 0) { @Form }
+        @if (P.Projects.Count == 0 && editingId is null) { <p class="text-muted mb-0">No projects yet — ResumeForge itself could be your first.</p> }
+
+        @for (var i = 0; i < P.Projects.Count; i++)
+        {
+            var item = P.Projects[i];
+            var isFirst = i == 0;
+            var isLast = i == P.Projects.Count - 1;
+            <div class="border-bottom pb-2 mb-2" @key="item.Id">
+                @if (editingId == item.Id) { @Form }
+                else
+                {
+                    <div class="d-flex flex-wrap justify-content-between gap-2">
+                        <div>
+                            <strong>@item.Name</strong>
+                            @if (!string.IsNullOrEmpty(item.Url))
+                            {
+                                <a class="ms-2" href="@item.Url" target="_blank" rel="noopener noreferrer">Link</a>
+                            }
+                            @if (!string.IsNullOrEmpty(item.Description)) { <div style="white-space: pre-line">@item.Description</div> }
+                        </div>
+                        <RowActions ItemName="@item.Name" IsFirst="isFirst" IsLast="isLast" Disabled="@(Busy || editingId is not null)"
+                                    OnMove="offset => RunAsync(() => Profiles.MoveProjectAsync(item.Id, offset))"
+                                    OnEdit="() => StartEdit(item)"
+                                    OnDelete="() => RunAsync(() => Profiles.DeleteProjectAsync(item.Id))" />
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    private int? editingId;
+    private ProjectInput form = new();
+
+    private void StartAdd() { form = new ProjectInput(); editingId = 0; ClearError(); }
+    private void StartEdit(ProjectView item) { form = item.ToInput(); editingId = item.Id; ClearError(); }
+    private void Cancel() => editingId = null;
+
+    private Task SaveAsync() => editingId == 0
+        ? RunAsync(() => Profiles.AddProjectAsync(form), Cancel)
+        : RunAsync(() => Profiles.UpdateProjectAsync(editingId!.Value, form), Cancel);
+
+    private RenderFragment Form => __builder =>
+    {
+        <EditForm Model="form" OnValidSubmit="SaveAsync" FormName="project" class="mb-3">
+            <DataAnnotationsValidator />
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="projName">Project name *</label>
+                    <InputText id="projName" class="form-control" @bind-Value="form.Name" />
+                    <ValidationMessage For="() => form.Name" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="projUrl">URL</label>
+                    <InputText id="projUrl" type="url" class="form-control" @bind-Value="form.Url" placeholder="https://github.com/…" />
+                    <ValidationMessage For="() => form.Url" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="projDesc">Description</label>
+                    <InputTextArea id="projDesc" class="form-control" rows="3" @bind-Value="form.Description" />
+                    <ValidationMessage For="() => form.Description" />
+                </div>
+            </div>
+            <div class="mt-3">
+                <button type="submit" class="btn btn-primary" disabled="@Busy">Save</button>
+                <button type="button" class="btn btn-link" @onclick="Cancel">Cancel</button>
+            </div>
+        </EditForm>
+    };
+}

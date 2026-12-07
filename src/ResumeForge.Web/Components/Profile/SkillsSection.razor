@@ -1,0 +1,71 @@
+@inherits SectionBase
+
+<section class="card mb-4" aria-labelledby="skills-heading">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h2 id="skills-heading" class="h5 mb-0">Skills</h2>
+        <button type="button" class="btn btn-sm btn-primary" disabled="@(editingId is not null)" @onclick="StartAdd">Add skill</button>
+    </div>
+    <div class="card-body">
+        <ErrorAlert Message="@Error" />
+        @if (editingId == 0) { @Form }
+        @if (P.Skills.Count == 0 && editingId is null) { <p class="text-muted mb-0">No skills yet. Add the ones the jobs you want ask for.</p> }
+
+        <ul class="list-unstyled mb-0">
+            @for (var i = 0; i < P.Skills.Count; i++)
+            {
+                var item = P.Skills[i];
+                var isFirst = i == 0;
+                var isLast = i == P.Skills.Count - 1;
+                <li class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-1 border-bottom" @key="item.Id">
+                    @if (editingId == item.Id) { @Form }
+                    else
+                    {
+                        <span>
+                            @item.Name
+                            @if (!string.IsNullOrEmpty(item.Category)) { <span class="badge text-bg-light ms-1">@item.Category</span> }
+                        </span>
+                        <RowActions ItemName="@item.Name" IsFirst="isFirst" IsLast="isLast" Disabled="@(Busy || editingId is not null)"
+                                    OnMove="offset => RunAsync(() => Profiles.MoveSkillAsync(item.Id, offset))"
+                                    OnEdit="() => StartEdit(item)"
+                                    OnDelete="() => RunAsync(() => Profiles.DeleteSkillAsync(item.Id))" />
+                    }
+                </li>
+            }
+        </ul>
+    </div>
+</section>
+
+@code {
+    private int? editingId;
+    private SkillInput form = new();
+
+    private void StartAdd() { form = new SkillInput(); editingId = 0; ClearError(); }
+    private void StartEdit(SkillView item) { form = item.ToInput(); editingId = item.Id; ClearError(); }
+    private void Cancel() => editingId = null;
+
+    private Task SaveAsync() => editingId == 0
+        ? RunAsync(() => Profiles.AddSkillAsync(form), Cancel)
+        : RunAsync(() => Profiles.UpdateSkillAsync(editingId!.Value, form), Cancel);
+
+    private RenderFragment Form => __builder =>
+    {
+        <EditForm Model="form" OnValidSubmit="SaveAsync" FormName="skill" class="w-100 mb-2">
+            <DataAnnotationsValidator />
+            <div class="row g-2 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label" for="skillName">Skill *</label>
+                    <InputText id="skillName" class="form-control" @bind-Value="form.Name" placeholder="C#" />
+                    <ValidationMessage For="() => form.Name" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="skillCategory">Category</label>
+                    <InputText id="skillCategory" class="form-control" @bind-Value="form.Category" placeholder="Languages" />
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary" disabled="@Busy">Save</button>
+                    <button type="button" class="btn btn-link" @onclick="Cancel">Cancel</button>
+                </div>
+            </div>
+        </EditForm>
+    };
+}

@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
-using ResumeForge.Web.Data;
+using ResumeForge.Infrastructure.Persistence;
 
 namespace ResumeForge.Web.Components.Account;
 

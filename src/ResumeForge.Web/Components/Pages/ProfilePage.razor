@@ -1,0 +1,42 @@
+@page "/profile"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IProfileService Profiles
+
+<PageTitle>My Profile · ResumeForge</PageTitle>
+
+<h1 class="mb-1">My Profile</h1>
+<p class="text-muted">Your master career history. Resumes are built from this, so add everything — you'll pick what to show per job later.</p>
+
+@if (loading)
+{
+    <p role="status">Loading…</p>
+}
+else
+{
+    <ContactInfoSection Profile="profile" Changed="OnChanged" />
+
+    @if (profile is not null)
+    {
+        <WorkExperienceSection Profile="profile" Changed="OnChanged" />
+        <EducationSection Profile="profile" Changed="OnChanged" />
+        <SkillsSection Profile="profile" Changed="OnChanged" />
+        <CertificationsSection Profile="profile" Changed="OnChanged" />
+        <ProjectsSection Profile="profile" Changed="OnChanged" />
+    }
+}
+
+@code {
+    private bool loading = true;
+    private ProfileView? profile;
+
+    protected override async Task OnInitializedAsync()
+    {
+        profile = await Profiles.GetMyProfileAsync();
+        loading = false;
+    }
+
+    // Every section hands back the freshly saved profile; redraw the whole page from it.
+    private void OnChanged(ProfileView saved) => profile = saved;
+}

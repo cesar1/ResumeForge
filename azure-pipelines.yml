@@ -35,12 +35,31 @@ stages:
           - script: dotnet build $(solution) --configuration $(buildConfiguration) --no-restore
             displayName: Build (warnings are errors)
 
+          # Throwaway SQL Server for the integration tests. The SA password is random per run,
+          # exists only on this agent, and is marked secret so it's masked in the logs.
+          - script: |
+              set -euo pipefail
+              pw="Rf$(openssl rand -hex 16)!a"
+              echo "##vso[task.setvariable variable=SqlPassword;issecret=true]$pw"
+              docker run -d --name sql -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=$pw" -p 1433:1433 \
+                mcr.microsoft.com/mssql/server:2022-latest
+              for i in $(seq 1 30); do
+                if docker exec sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$pw" -Q "SELECT 1" > /dev/null 2>&1; then
+                  echo "SQL Server is ready"; exit 0
+                fi
+                sleep 2
+              done
+              echo "SQL Server did not start in time"; docker logs sql; exit 1
+            displayName: Start SQL Server for integration tests
+
           - script: >
               dotnet test $(solution)
               --configuration $(buildConfiguration) --no-build
               --logger trx --results-directory $(Agent.TempDirectory)/TestResults
               --collect "XPlat Code Coverage"
-            displayName: Test
+            displayName: Test (unit + integration against SQL Server)
+            env:
+              RESUMEFORGE_TEST_SQL: Server=localhost,1433;User Id=sa;Password=$(SqlPassword);TrustServerCertificate=True
 
           - task: PublishTestResults@2
             displayName: Publish test results

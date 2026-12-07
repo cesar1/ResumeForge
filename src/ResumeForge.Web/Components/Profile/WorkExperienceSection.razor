@@ -1,0 +1,164 @@
+@inherits SectionBase
+
+<section class="card mb-4" aria-labelledby="work-heading">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h2 id="work-heading" class="h5 mb-0">Work experience</h2>
+        <button type="button" class="btn btn-sm btn-primary" disabled="@(editingId is not null)" @onclick="StartAdd">Add job</button>
+    </div>
+    <div class="card-body">
+        <ErrorAlert Message="@Error" />
+
+        @if (editingId == 0)
+        {
+            @JobForm
+        }
+
+        @if (P.WorkExperiences.Count == 0 && editingId is null)
+        {
+            <p class="text-muted mb-0">No jobs yet. Add your most recent role first.</p>
+        }
+
+        @for (var index = 0; index < P.WorkExperiences.Count; index++)
+        {
+            var job = P.WorkExperiences[index];
+            var isFirst = index == 0;
+            var isLast = index == P.WorkExperiences.Count - 1;
+
+            <article class="border-bottom pb-3 mb-3" @key="job.Id">
+                @if (editingId == job.Id)
+                {
+                    @JobForm
+                }
+                else
+                {
+                    <div class="d-flex flex-wrap justify-content-between gap-2">
+                        <div>
+                            <h3 class="h6 mb-0">@job.JobTitle — @job.Employer</h3>
+                            <small class="text-muted">@job.Period@(string.IsNullOrEmpty(job.Location) ? "" : $" · {job.Location}")</small>
+                        </div>
+                        <RowActions ItemName="@job.JobTitle" IsFirst="isFirst" IsLast="isLast" Disabled="@(Busy || editingId is not null)"
+                                    OnMove="offset => RunAsync(() => Profiles.MoveWorkExperienceAsync(job.Id, offset))"
+                                    OnEdit="() => StartEdit(job)"
+                                    OnDelete="() => RunAsync(() => Profiles.DeleteWorkExperienceAsync(job.Id))" />
+                    </div>
+
+                    <ul class="mt-2 mb-2">
+                        @for (var b = 0; b < job.Bullets.Count; b++)
+                        {
+                            var bullet = job.Bullets[b];
+                            var bFirst = b == 0;
+                            var bLast = b == job.Bullets.Count - 1;
+                            <li class="mb-1" @key="bullet.Id">
+                                @if (editingBullet == (job.Id, bullet.Id))
+                                {
+                                    @BulletForm(job.Id)
+                                }
+                                else
+                                {
+                                    <span>@bullet.Text</span>
+                                    <span class="ms-2">
+                                        <RowActions ItemName="this bullet" IsFirst="bFirst" IsLast="bLast" Disabled="@(Busy || editingBullet is not null)"
+                                                    OnMove="offset => RunAsync(() => Profiles.MoveBulletAsync(job.Id, bullet.Id, offset))"
+                                                    OnEdit="() => StartEditBullet(job.Id, bullet)"
+                                                    OnDelete="() => RunAsync(() => Profiles.DeleteBulletAsync(job.Id, bullet.Id))" />
+                                    </span>
+                                }
+                            </li>
+                        }
+                    </ul>
+
+                    @if (editingBullet == (job.Id, 0))
+                    {
+                        @BulletForm(job.Id)
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-primary" disabled="@(editingBullet is not null)"
+                                @onclick="() => StartAddBullet(job.Id)">Add bullet</button>
+                    }
+                }
+            </article>
+        }
+    </div>
+</section>
+
+@code {
+    // null = not editing; 0 = adding a new job; otherwise the ID of the job being edited.
+    private int? editingId;
+    private WorkExperienceInput form = new();
+
+    // (job ID, bullet ID); bullet ID 0 = adding a new bullet to that job.
+    private (int JobId, int BulletId)? editingBullet;
+    private BulletInput bulletForm = new();
+
+    private void StartAdd() { form = new WorkExperienceInput(); editingId = 0; ClearError(); }
+    private void StartEdit(WorkExperienceView job) { form = job.ToInput(); editingId = job.Id; ClearError(); }
+    private void Cancel() => editingId = null;
+
+    private Task SaveAsync() => editingId == 0
+        ? RunAsync(() => Profiles.AddWorkExperienceAsync(form), Cancel)
+        : RunAsync(() => Profiles.UpdateWorkExperienceAsync(editingId!.Value, form), Cancel);
+
+    private void StartAddBullet(int jobId) { bulletForm = new BulletInput(); editingBullet = (jobId, 0); ClearError(); }
+    private void StartEditBullet(int jobId, BulletView bullet) { bulletForm = new BulletInput { Text = bullet.Text }; editingBullet = (jobId, bullet.Id); ClearError(); }
+    private void CancelBullet() => editingBullet = null;
+
+    private Task SaveBulletAsync(int jobId) => editingBullet!.Value.BulletId == 0
+        ? RunAsync(() => Profiles.AddBulletAsync(jobId, bulletForm), CancelBullet)
+        : RunAsync(() => Profiles.UpdateBulletAsync(jobId, editingBullet!.Value.BulletId, bulletForm), CancelBullet);
+
+    private RenderFragment JobForm => __builder =>
+    {
+        <EditForm Model="form" OnValidSubmit="SaveAsync" FormName="work" class="mb-3">
+            <DataAnnotationsValidator />
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="jobTitle">Job title *</label>
+                    <InputText id="jobTitle" class="form-control" @bind-Value="form.JobTitle" />
+                    <ValidationMessage For="() => form.JobTitle" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="employer">Employer *</label>
+                    <InputText id="employer" class="form-control" @bind-Value="form.Employer" />
+                    <ValidationMessage For="() => form.Employer" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="jobLocation">Location</label>
+                    <InputText id="jobLocation" class="form-control" @bind-Value="form.Location" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="start">Start month *</label>
+                    <InputDate id="start" Type="InputDateType.Month" class="form-control" @bind-Value="form.Start" />
+                    <ValidationMessage For="() => form.Start" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="end">End month</label>
+                    <InputDate id="end" Type="InputDateType.Month" class="form-control" @bind-Value="form.End" disabled="@form.IsCurrent" />
+                    <div class="form-check mt-1">
+                        <InputCheckbox id="current" class="form-check-input" @bind-Value="form.IsCurrent" />
+                        <label class="form-check-label" for="current">I currently work here</label>
+                    </div>
+                    <ValidationMessage For="() => form.End" />
+                </div>
+            </div>
+            <div class="mt-3">
+                <button type="submit" class="btn btn-primary" disabled="@Busy">Save job</button>
+                <button type="button" class="btn btn-link" @onclick="Cancel">Cancel</button>
+            </div>
+        </EditForm>
+    };
+
+    private RenderFragment BulletForm(int jobId) => __builder =>
+    {
+        <EditForm Model="bulletForm" OnValidSubmit="() => SaveBulletAsync(jobId)" FormName="bullet" class="my-2">
+            <DataAnnotationsValidator />
+            <label class="visually-hidden" for="bulletText">Bullet text</label>
+            <InputTextArea id="bulletText" class="form-control" rows="2" @bind-Value="bulletForm.Text"
+                           placeholder="Did X, using Y, which resulted in Z." />
+            <div class="form-text">@bulletForm.Text.Length / @ResumeForge.Domain.Profiles.FieldLengths.Bullet characters</div>
+            <ValidationMessage For="() => bulletForm.Text" />
+            <button type="submit" class="btn btn-sm btn-primary mt-1" disabled="@Busy">Save bullet</button>
+            <button type="button" class="btn btn-sm btn-link mt-1" @onclick="CancelBullet">Cancel</button>
+        </EditForm>
+    };
+}

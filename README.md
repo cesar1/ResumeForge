@@ -6,7 +6,7 @@ every suggestion before it's saved. Export to PDF.
 
 Built with C# / .NET 10, Blazor, SQL Server and Azure DevOps.
 
-> **Status:** Milestone 1 — solution skeleton and CI. See [Roadmap](#roadmap).
+> **Status:** Milestone 2 — sign-in and the profile editor work end to end. See [Roadmap](#roadmap).
 
 [![Build Status](https://dev.azure.com/cesareozavala/ResumeForge/_apis/build/status/cesar1.ResumeForge?branchName=main)](https://dev.azure.com/cesareozavala/ResumeForge/_build/latest?definitionId=1&branchName=main)
 
@@ -24,13 +24,13 @@ Built with C# / .NET 10, Blazor, SQL Server and Azure DevOps.
 |---|---|
 | C#, .NET | Layered solution (`src/`), records, async/await, DI, nullable reference types, warnings-as-errors |
 | ASP.NET / Blazor | `src/ResumeForge.Web` — Blazor Web App (Interactive Server) + minimal-API endpoints (`/health`) |
-| SQL Server & DB design | EF Core code-first schema and migrations; ERD in `docs/` *(milestone 2)* |
+| SQL Server & DB design | EF Core code-first schema, migrations, check constraints, indexes, rowversion concurrency — see [`docs/database.md`](docs/database.md) (ERD + design decisions) |
 | SDLC | Azure Boards epics/stories/sprints, Definition of Done, release notes |
 | Git | Branch policies, PR-only merges to `main`, Conventional Commits, release tags |
 | Azure DevOps | `azure-pipelines.yml` multi-stage YAML: build, test, coverage, vulnerability scan, artifact |
-| Unit testing | `tests/ResumeForge.UnitTests` (xUnit), `tests/ResumeForge.IntegrationTests` (WebApplicationFactory) |
+| Unit testing | `tests/ResumeForge.UnitTests` (xUnit: domain rules, form validation); `tests/ResumeForge.IntegrationTests` (real SQL Server: persistence, concurrency, cross-user isolation) |
 | Technical docs | This README, `docs/architecture.md`, ADRs, `SECURITY.md` *(in progress)* |
-| Secure coding | Secrets in Key Vault / user-secrets, per-user data isolation, rate limiting, CI scans *(milestone 5)* |
+| Secure coding | Per-user data isolation (tested), unsafe-URL rejection, server-side validation behind every form; Key Vault, rate limiting, CI scans *(milestone 5)* |
 
 ## Solution layout
 
@@ -49,18 +49,21 @@ Dependencies point inward: Web → Infrastructure → Application → Domain.
 
 ## Getting started
 
-Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download), SQL Server LocalDB (ships with Visual Studio) or Docker.
+Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download) and SQL Server LocalDB (ships with Visual Studio).
 
 ```powershell
-dotnet build ResumeForge.slnx
-dotnet test ResumeForge.slnx
-dotnet run --project src/ResumeForge.Web
+dotnet tool restore                      # installs the pinned dotnet-ef tool
+dotnet ef database update --project src/ResumeForge.Infrastructure --startup-project src/ResumeForge.Web
+dotnet test ResumeForge.slnx             # integration tests create and drop their own LocalDB databases
+dotnet run --project src/ResumeForge.Web # then open http://localhost:5182, register, and go to My Profile
 ```
+
+Local accounts don't send real email yet: after registering, use the "Click here to confirm your account" link on the confirmation page.
 
 ## Roadmap
 
 1. ✅ Solution skeleton, CI pipeline, first tests
-2. Domain model, SQL Server schema, Identity, profile editor
+2. ✅ Domain model, SQL Server schema, Identity, profile editor
 3. Resume preview and PDF export
 4. Claude integration: summary, bullet rewrite, tailor-to-job
 5. Security hardening and `SECURITY.md`

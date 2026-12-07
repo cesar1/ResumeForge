@@ -1,0 +1,85 @@
+@inherits SectionBase
+
+<section class="card mb-4" aria-labelledby="education-heading">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h2 id="education-heading" class="h5 mb-0">Education</h2>
+        <button type="button" class="btn btn-sm btn-primary" disabled="@(editingId is not null)" @onclick="StartAdd">Add education</button>
+    </div>
+    <div class="card-body">
+        <ErrorAlert Message="@Error" />
+        @if (editingId == 0) { @Form }
+        @if (P.Educations.Count == 0 && editingId is null) { <p class="text-muted mb-0">No education added.</p> }
+
+        @for (var i = 0; i < P.Educations.Count; i++)
+        {
+            var item = P.Educations[i];
+            var isFirst = i == 0;
+            var isLast = i == P.Educations.Count - 1;
+            <div class="border-bottom pb-2 mb-2" @key="item.Id">
+                @if (editingId == item.Id) { @Form }
+                else
+                {
+                    <div class="d-flex flex-wrap justify-content-between gap-2">
+                        <div>
+                            <strong>@item.Institution</strong>
+                            <div>@string.Join(", ", new[] { item.Degree, item.FieldOfStudy }.Where(v => !string.IsNullOrEmpty(v)))</div>
+                            <small class="text-muted">@string.Join(" – ", new[] { Month(item.Start), Month(item.End) }.Where(v => v.Length > 0))</small>
+                        </div>
+                        <RowActions ItemName="@item.Institution" IsFirst="isFirst" IsLast="isLast" Disabled="@(Busy || editingId is not null)"
+                                    OnMove="offset => RunAsync(() => Profiles.MoveEducationAsync(item.Id, offset))"
+                                    OnEdit="() => StartEdit(item)"
+                                    OnDelete="() => RunAsync(() => Profiles.DeleteEducationAsync(item.Id))" />
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    private int? editingId;
+    private EducationInput form = new();
+
+    private void StartAdd() { form = new EducationInput(); editingId = 0; ClearError(); }
+    private void StartEdit(EducationView item) { form = item.ToInput(); editingId = item.Id; ClearError(); }
+    private void Cancel() => editingId = null;
+
+    private Task SaveAsync() => editingId == 0
+        ? RunAsync(() => Profiles.AddEducationAsync(form), Cancel)
+        : RunAsync(() => Profiles.UpdateEducationAsync(editingId!.Value, form), Cancel);
+
+    private RenderFragment Form => __builder =>
+    {
+        <EditForm Model="form" OnValidSubmit="SaveAsync" FormName="education" class="mb-3">
+            <DataAnnotationsValidator />
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="institution">Institution *</label>
+                    <InputText id="institution" class="form-control" @bind-Value="form.Institution" />
+                    <ValidationMessage For="() => form.Institution" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="degree">Degree</label>
+                    <InputText id="degree" class="form-control" @bind-Value="form.Degree" placeholder="B.S." />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="field">Field of study</label>
+                    <InputText id="field" class="form-control" @bind-Value="form.FieldOfStudy" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="eduStart">Start month</label>
+                    <InputDate id="eduStart" Type="InputDateType.Month" class="form-control" @bind-Value="form.Start" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="eduEnd">End / graduation month</label>
+                    <InputDate id="eduEnd" Type="InputDateType.Month" class="form-control" @bind-Value="form.End" />
+                    <ValidationMessage For="() => form.End" />
+                </div>
+            </div>
+            <div class="mt-3">
+                <button type="submit" class="btn btn-primary" disabled="@Busy">Save</button>
+                <button type="button" class="btn btn-link" @onclick="Cancel">Cancel</button>
+            </div>
+        </EditForm>
+    };
+}
