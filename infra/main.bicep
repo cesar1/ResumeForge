@@ -29,8 +29,10 @@ param sqlAdminObjectId string
 @allowed(['Group', 'User', 'Application'])
 param sqlAdminPrincipalType string = 'Group'
 
-// Globally unique names (web app, SQL server and Key Vault names are public DNS names).
-var suffix = uniqueString(resourceGroup().id)
+// Globally unique names (web app, SQL server and Key Vault names are public DNS names). The region is part
+// of the suffix because Azure can hold a name in its old region after a failed create, which blocked moving
+// from West US 2 to West US 3; with the region in the name, a move never collides with what it left behind.
+var suffix = uniqueString(resourceGroup().id, location)
 var webAppName = '${appName}-${suffix}'
 var sqlServerName = '${appName}-sql-${suffix}'
 var databaseName = appName

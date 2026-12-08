@@ -8,7 +8,7 @@ Built with C# / .NET 10, Blazor, SQL Server and Azure DevOps.
 
 > **Status:** Milestone 6 — feature-complete MVP, deployed to Azure by the pipeline on every merge to `main`. Profile editor, resume versions with live PDF preview, and Claude-powered suggestions (summary, bullet rewrites, tailor-to-job), behind security hardening mapped to the OWASP Top 10 in [`SECURITY.md`](SECURITY.md). See [Roadmap](#roadmap).
 >
-> **Try it:** [resumeforge-ohzehk7hgunzc.azurewebsites.net](https://resumeforge-ohzehk7hgunzc.azurewebsites.net). It runs on Azure's free tier, so the first visit after a quiet spell can take up to a minute while the app and database wake up.
+> **Try it:** [resumeforge-inj7qtafk6ssk.azurewebsites.net](https://resumeforge-inj7qtafk6ssk.azurewebsites.net). It runs on Azure's free tier, so the first visit after a quiet spell can take up to a minute while the app and database wake up.
 
 [![Build Status](https://dev.azure.com/cesareozavala/ResumeForge/_apis/build/status/cesar1.ResumeForge?branchName=main)](https://dev.azure.com/cesareozavala/ResumeForge/_build/latest?definitionId=1&branchName=main)
 

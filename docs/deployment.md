@@ -109,8 +109,11 @@ West US 3. Check a region before changing it (`status` must be `Available`):
 az rest --method get --url "https://management.azure.com/subscriptions/<subscription id>/providers/Microsoft.Sql/locations/<region>/capabilities?api-version=2023-08-01-preview" --query status
 ```
 
-Moving an existing deployment means deleting its resources first, because a resource can't change region.
-Key Vault and Log Analytics soft-delete, and their names stay reserved until purged.
+Resource names include a hash of the region, so changing `location` creates a fresh set of resources (and
+a new web app URL) rather than colliding with the old ones. Delete the old set afterwards. Key Vault and Log
+Analytics soft-delete, so purge them if you need a name back. The hash exists because a failed create can
+leave a name reserved in its old region: Azure refused to reuse it in a new region, and deleting it didn't
+release it.
 
 ## Known limits of the free tier
 
