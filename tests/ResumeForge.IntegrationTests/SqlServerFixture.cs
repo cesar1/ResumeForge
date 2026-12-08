@@ -34,7 +34,11 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddInfrastructure(connectionString, ai => ai.DailyRequestLimit = AiDailyLimit);
+        services.AddInfrastructure(connectionString, ai =>
+        {
+            ai.DailyRequestLimit = AiDailyLimit;
+            ai.RequestsPerMinute = 1_000; // the burst limiter has its own test (AiBurstLimiterTests)
+        });
         services.AddSingleton<ICurrentUser>(CurrentUser);
         services.AddSingleton<IResumeAiClient>(FakeAi); // replaces the real Claude client: tests never call the API
         services.AddIdentityCore<ApplicationUser>(o => o.Stores.SchemaVersion = IdentitySchemaVersions.Version3)

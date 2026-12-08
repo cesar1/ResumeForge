@@ -1,3 +1,4 @@
+using Azure.Identity;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using ResumeForge.Application.Profiles;
@@ -6,9 +7,18 @@ using ResumeForge.Infrastructure.Ai;
 using ResumeForge.Infrastructure.Persistence;
 using ResumeForge.Web.Components;
 using ResumeForge.Web.Components.Account;
+using ResumeForge.Web.Security;
 using ResumeForge.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Secrets in Azure come from Key Vault, read with the App Service's managed identity, so no secret is
+// stored in app settings or the pipeline. Secret "Anthropic--ApiKey" becomes setting "Anthropic:ApiKey".
+// Locally, KeyVault:Uri is unset and user-secrets supply the same settings instead.
+if (builder.Configuration["KeyVault:Uri"] is { Length: > 0 } keyVaultUri)
+{
+    builder.Configuration.AddAzureKeyVault(new Uri(keyVaultUri), new DefaultAzureCredential());
+}
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
@@ -38,12 +48,35 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
     {
         options.SignIn.RequireConfirmedAccount = true;
         options.Stores.SchemaVersion = IdentitySchemaVersions.Version3;
+
+        // Length beats complexity rules (NIST SP 800-63B); keep the template's character-class rules too.
+        options.Password.RequiredLength = 12;
+
+        // 5 wrong passwords lock the account for 15 minutes (online guessing).
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        options.Lockout.AllowedForNewUsers = true;
+
+        options.User.RequireUniqueEmail = true;
     })
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddSignInManager()
     .AddDefaultTokenProviders();
 
 builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
+
+// The sign-in cookie: never readable by JavaScript, HTTPS-only outside local development,
+// not sent on cross-site requests, and expires after 8 idle hours.
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    options.SlidingExpiration = true;
+});
+
+builder.Services.AddResumeForgeRateLimiting();
 
 // Liveness probe for the pipeline smoke test and App Service health check.
 builder.Services.AddHealthChecks();
@@ -58,12 +91,13 @@ if (app.Environment.IsDevelopment())
 else
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
-    app.UseHsts();
+    app.UseHsts(); // browsers remember to use HTTPS only (30 days by default)
 }
+app.UseSecurityHeaders(app.Environment.IsDevelopment());
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
+app.UseRateLimiter();
 app.UseAntiforgery();
 
 app.MapStaticAssets();

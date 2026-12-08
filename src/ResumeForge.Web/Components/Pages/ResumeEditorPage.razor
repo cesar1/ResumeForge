@@ -61,7 +61,7 @@ else
                     </span>
                 </div>
 
-                <fieldset class="border rounded p-2 mb-3" style="max-height: 60vh; overflow-y: auto">
+                <fieldset class="border rounded p-2 mb-3 rf-scroll-panel">
                     <legend class="visually-hidden">Items to include on this resume</legend>
 
                     @if (profile.WorkExperiences.Count > 0)
@@ -108,7 +108,7 @@ else
         <div class="col-lg-7">
             <h2 class="visually-hidden">Preview</h2>
             @* The preview is the real PDF, so what you see is exactly what you download. *@
-            <iframe title="Resume preview" class="w-100 border rounded" style="height: 80vh"
+            <iframe title="Resume preview" class="w-100 border rounded rf-pdf-preview"
                     src="@($"resumes/{Id}/pdf?v={previewStamp}")"></iframe>
         </div>
     </div>

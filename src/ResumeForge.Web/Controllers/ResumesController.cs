@@ -1,8 +1,10 @@
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ResumeForge.Application.Resumes;
 using ResumeForge.Domain.Common;
+using ResumeForge.Web.Security;
 
 namespace ResumeForge.Web.Controllers;
 
@@ -12,6 +14,7 @@ namespace ResumeForge.Web.Controllers;
 /// </summary>
 [Authorize]
 [Route("resumes")]
+[EnableRateLimiting(RateLimits.Pdf)]
 public sealed class ResumesController(IResumeService resumes, IResumePdfRenderer renderer) : Controller
 {
     /// <summary>GET /resumes/{id}/pdf — shown inline; add <c>?download=true</c> to save as a file.</summary>

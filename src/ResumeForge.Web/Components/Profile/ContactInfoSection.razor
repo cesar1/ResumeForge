@@ -91,7 +91,7 @@
             <p class="mb-2">
                 @string.Join(" · ", new[] { Profile.Email, Profile.Phone, Profile.Location, Profile.LinkedInUrl, Profile.WebsiteUrl }.Where(v => !string.IsNullOrEmpty(v)))
             </p>
-            @if (!string.IsNullOrEmpty(Profile.Summary)) { <p class="mb-0" style="white-space: pre-line">@Profile.Summary</p> }
+            @if (!string.IsNullOrEmpty(Profile.Summary)) { <p class="mb-0 rf-pre-line">@Profile.Summary</p> }
         }
     </div>
 </section>

@@ -58,3 +58,8 @@ h1:focus {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+/* ResumeForge helpers. Kept here instead of inline style="" attributes, which the
+   Content-Security-Policy (style-src 'self') blocks. */
+.rf-scroll-panel { max-height: 60vh; overflow-y: auto; }
+.rf-pdf-preview { height: 80vh; }
+.rf-pre-line { white-space: pre-line; }

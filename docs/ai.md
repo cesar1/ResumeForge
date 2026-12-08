@@ -15,7 +15,7 @@ Every suggestion lands in a form or a review list, and nothing is saved until th
 ```
 Blazor component ─► IAiAssistService (AiAssistService)
                      1. load the signed-in user's own profile (and check the resume/job is theirs)
-                     2. check the 24-hour limit (AiGenerationLogs)
+                     2. check the per-minute burst limit (AiBurstLimiter) and the 24-hour limit (AiGenerationLogs)
                      3. build the prompt (ResumePrompts — pure, unit-tested)
                      4. call IResumeAiClient (ClaudeResumeAiClient → Anthropic SDK)
                      5. log feature + model + token counts (never text)
@@ -29,7 +29,7 @@ test suite and the CI pipeline never call the real API and need no key.
 ## Security and privacy decisions
 
 - **The key stays on the server.** It's read from configuration (`Anthropic:ApiKey`): user-secrets locally,
-  Key Vault in Azure (milestone 5). Blazor Server runs the call on the server; the browser never sees the key.
+  Azure Key Vault in production (see [`SECURITY.md`](../SECURITY.md#secrets)). Blazor Server runs the call on the server; the browser never sees the key.
 - **Data minimization.** The prompt contains work history, skills, education, certifications and projects.
   Name, email, phone, location and links are **never sent**: the model doesn't need them
   (`ResumePromptsTests.ProfileBlock_ContainsWorkHistory_ButNoContactDetails`).
@@ -41,7 +41,8 @@ test suite and the CI pipeline never call the real API and need no key.
   so a manipulated reply can't reference someone else's data.
 - **No invented facts.** The system prompt forbids new employers, dates, numbers or skills; the user reviews every
   suggestion; gaps are shown as gaps ("only add these if they're true").
-- **Cost control.** 30 requests per user per rolling 24 hours (`Anthropic:DailyRequestLimit`). Requests that never
+- **Cost control.** 30 requests per user per rolling 24 hours (`Anthropic:DailyRequestLimit`) and 5 per minute
+  (`Anthropic:RequestsPerMinute`, in memory, so a script can't burn the daily allowance in seconds). Requests that never
   reached the model (no key, service busy) don't count. `AiGenerationLogs` stores token counts for cost tracking
   but no prompt or reply text.
 - **Refusals.** Requests opt into Anthropic's server-side fallback (`fallbacks: "default"`), so if a safety

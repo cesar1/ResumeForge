@@ -16,4 +16,7 @@ public sealed class ClaudeOptions
 
     /// <summary>AI requests one user may make in any 24 hours; keeps cost predictable.</summary>
     public int DailyRequestLimit { get; set; } = 30;
+
+    /// <summary>Burst limit: AI requests one user may start per minute (stops rapid-fire clicking or scripting).</summary>
+    public int RequestsPerMinute { get; set; } = 5;
 }

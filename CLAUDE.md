@@ -74,6 +74,9 @@ src/ResumeForge.Web             Blazor UI, Identity, MVC controller for PDFs, DI
 - Migrations are generated code (`generated_code = true`); never hand-edit them except to fix generation bugs.
 - Blazor pages that need interactivity use `@rendermode InteractiveServer`; protected pages use `[Authorize]`.
 - Render user and AI text as encoded text. No `MarkupString`.
+- **The CSP allows no inline code** (`script-src 'self'`, `style-src 'self'`): no `<script>` blocks, `on…=` attributes or
+  `style=""` in markup. Put JS in `wwwroot/js` and styles in `app.css`; Blazor `@onclick` is fine. `WebSecurityTests`
+  checks this. Security controls and their tests are listed in `SECURITY.md`; keep it current.
 - XML doc comments on public types and anything non-obvious; explain *why*, not *what*.
 
 ## Tests
@@ -98,7 +101,8 @@ src/ResumeForge.Web             Blazor UI, Identity, MVC controller for PDFs, DI
 ## Secrets
 
 - **Never commit secrets.** The Anthropic key is `Anthropic:ApiKey` in the Web project's **user-secrets**
-  (stored in the Windows profile, outside the repo); in Azure it will come from Key Vault (milestone 5).
+  (stored in the Windows profile, outside the repo); in Azure it comes from Key Vault when `KeyVault:Uri` is set
+  (secret name `Anthropic--ApiKey`, see `SECURITY.md`).
   `appsettings.json` holds only non-secret settings.
 - Don't read, print or copy secret values; to check one is set, list secret *names* only.
 - CI generates a random SA password for its throwaway SQL container and marks it secret.
