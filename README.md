@@ -30,7 +30,7 @@ Built with C# / .NET 10, Blazor, SQL Server and Azure DevOps.
 | Azure DevOps | `azure-pipelines.yml` multi-stage YAML: build, test, coverage, vulnerability scan, artifact |
 | AI integration | Claude via the official Anthropic C# SDK behind an interface: structured JSON output, effort tuning, refusal fallback, per-user daily limit — see [`docs/ai.md`](docs/ai.md) |
 | Unit testing | `tests/ResumeForge.UnitTests` (xUnit: domain rules, form validation, prompt building and reply validation); `tests/ResumeForge.IntegrationTests` (real SQL Server: persistence, concurrency, cross-user isolation, AI limits with a fake model) |
-| Technical docs | This README, [`docs/database.md`](docs/database.md), [`docs/ai.md`](docs/ai.md), `SECURITY.md` *(milestone 5)* |
+| Technical docs | This README, [`docs/database.md`](docs/database.md), [`docs/ai.md`](docs/ai.md), [`CLAUDE.md`](CLAUDE.md) (working conventions for AI coding assistants), `SECURITY.md` *(milestone 5)* |
 | Secure coding | Per-user data isolation (tested), unsafe-URL rejection, server-side validation behind every form; AI: server-side key, no contact details sent, prompt-injection fencing, reply validation, usage limits; Key Vault, rate limiting, CI scans *(milestone 5)* |
 
 ## Solution layout
