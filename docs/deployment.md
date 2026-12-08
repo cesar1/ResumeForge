@@ -6,7 +6,7 @@ stored anywhere in the pipeline, the infrastructure code or the app's settings.
 
 ## What gets deployed
 
-All in one resource group (`rg-resumeforge`, West US 2), defined in [`infra/main.bicep`](../infra/main.bicep):
+All in one resource group (`rg-resumeforge`; resources in West US 3), defined in [`infra/main.bicep`](../infra/main.bicep):
 
 | Resource | Size | Why |
 |---|---|---|
@@ -98,6 +98,19 @@ suggestions aren't configured.
   so a change that drops data needs its own corrective migration.
 - **Scale up:** set the Bicep parameter `appServiceSku` to `B1` (about $13/month). That adds Always On, so
   there's no cold start.
+
+## Choosing a region
+
+Azure SQL restricts new servers in some busy regions per subscription. When this was first deployed,
+West US 2, West US and East US 2 refused with `RegionDoesNotAllowProvisioning`, so `location` defaults to
+West US 3. Check a region before changing it (`status` must be `Available`):
+
+```powershell
+az rest --method get --url "https://management.azure.com/subscriptions/<subscription id>/providers/Microsoft.Sql/locations/<region>/capabilities?api-version=2023-08-01-preview" --query status
+```
+
+Moving an existing deployment means deleting its resources first, because a resource can't change region.
+Key Vault and Log Analytics soft-delete, and their names stay reserved until purged.
 
 ## Known limits of the free tier
 
