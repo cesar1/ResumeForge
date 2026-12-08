@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ResumeForge.Application.Ai;
 using ResumeForge.Application.Profiles;
 using ResumeForge.Infrastructure;
 using ResumeForge.Infrastructure.Persistence;
@@ -18,7 +19,11 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
     private ServiceProvider? _services;
 
+    public const int AiDailyLimit = 5;
+
     public TestCurrentUser CurrentUser { get; } = new();
+
+    public FakeAiClient FakeAi { get; } = new();
 
     public IServiceProvider Services => _services ?? throw new InvalidOperationException("Fixture not initialized.");
 
@@ -29,8 +34,9 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddInfrastructure(connectionString);
+        services.AddInfrastructure(connectionString, ai => ai.DailyRequestLimit = AiDailyLimit);
         services.AddSingleton<ICurrentUser>(CurrentUser);
+        services.AddSingleton<IResumeAiClient>(FakeAi); // replaces the real Claude client: tests never call the API
         services.AddIdentityCore<ApplicationUser>(o => o.Stores.SchemaVersion = IdentitySchemaVersions.Version3)
             .AddEntityFrameworkStores<ApplicationDbContext>();
         _services = services.BuildServiceProvider();
@@ -67,11 +73,29 @@ public sealed class SqlServerFixture : IAsyncLifetime
         return id;
     }
 
+    /// <summary>A short-lived context for checking what was written.</summary>
+    public Task<ApplicationDbContext> CreateDbContextAsync() => Factory.CreateDbContextAsync();
+
     /// <summary>A fresh service instance acting as whoever <see cref="CurrentUser"/> is set to.</summary>
     public IProfileService ProfileService()
     {
         var scope = Services.CreateScope();
         return scope.ServiceProvider.GetRequiredService<IProfileService>();
+    }
+}
+
+/// <summary>Stands in for Claude: records each request and returns a canned reply.</summary>
+public sealed class FakeAiClient : IResumeAiClient
+{
+    public List<AiRequest> Requests { get; } = [];
+
+    /// <summary>What to reply with; replace in a test to return JSON or throw.</summary>
+    public Func<AiRequest, string> Reply { get; set; } = _ => "Suggested text.";
+
+    public Task<AiCompletion> CompleteAsync(AiRequest request, CancellationToken ct = default)
+    {
+        Requests.Add(request);
+        return Task.FromResult(new AiCompletion(Reply(request), "fake-model", 1200, 80));
     }
 }
 
