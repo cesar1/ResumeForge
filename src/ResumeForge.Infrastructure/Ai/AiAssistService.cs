@@ -17,6 +17,7 @@ internal sealed class AiAssistService(
     IDbContextFactory<ApplicationDbContext> dbFactory,
     ICurrentUser currentUser,
     IResumeAiClient ai,
+    AiBurstLimiter burstLimiter,
     IOptions<ClaudeOptions> options,
     TimeProvider clock) : IAiAssistService
 {
@@ -100,6 +101,14 @@ internal sealed class AiAssistService(
     /// <summary>Checks the limit, calls the model and logs the attempt (tokens only, never text).</summary>
     private async Task<string> CompleteAsync(string userId, AiRequest request, CancellationToken ct)
     {
+        if (!burstLimiter.TryAcquire(userId))
+        {
+            throw new AiUnavailableException("You're sending AI requests too quickly. Please wait a minute and try again.")
+            {
+                CountsTowardLimit = false,
+            };
+        }
+
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         if (await UsedInWindowAsync(db, userId, ct) >= options.Value.DailyRequestLimit)
         {

@@ -32,6 +32,7 @@ public static class DependencyInjection
         // AI assist: one shared SDK client (it pools HTTP connections); per-request orchestration.
         services.AddOptions<ClaudeOptions>().Configure(o => configureAi?.Invoke(o));
         services.AddSingleton<IResumeAiClient, ClaudeResumeAiClient>();
+        services.AddSingleton<AiBurstLimiter>();
         services.AddScoped<IAiAssistService, AiAssistService>();
         return services;
     }
