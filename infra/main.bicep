@@ -6,8 +6,10 @@
 
 targetScope = 'resourceGroup'
 
+// West US 3 because West US 2 (the resource group's region) stopped accepting new Azure SQL servers.
+// The app and database stay in one region so every query is local.
 @description('Azure region for every resource.')
-param location string = resourceGroup().location
+param location string = 'westus3'
 
 @description('Short name used in resource names.')
 @maxLength(12)
