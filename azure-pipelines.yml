@@ -74,8 +74,15 @@ stages:
             inputs:
               summaryFileLocation: $(Agent.TempDirectory)/TestResults/**/coverage.cobertura.xml
 
-          - script: dotnet list $(solution) package --vulnerable --include-transitive
-            displayName: Check for vulnerable packages
+          # Fails the build if any direct or transitive NuGet package has a known vulnerability
+          # (GitHub Advisory Database), so a vulnerable dependency can't be merged unnoticed.
+          - script: |
+              dotnet list $(solution) package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
+              if grep -q "has the following vulnerable packages" vulnerable.txt; then
+                echo "##vso[task.logissue type=error]Vulnerable NuGet packages found (see the list above)."
+                exit 1
+              fi
+            displayName: Fail on vulnerable packages
 
           - script: >
               dotnet publish src/ResumeForge.Web/ResumeForge.Web.csproj
