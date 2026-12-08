@@ -1,5 +1,6 @@
-# ResumeForge CI — milestone 1: build + test + coverage on every push/PR to main.
-# Deploy stages (Dev slot → Prod with approval) are added in milestone 6.
+# ResumeForge CI/CD.
+# Build & test runs on every push and pull request to main. Deploy runs only for main, after Build passes:
+# Bicep infrastructure → database migrations → app → smoke test. Setup steps: docs/deployment.md.
 
 trigger:
   branches:
@@ -15,6 +16,8 @@ pool:
 variables:
   buildConfiguration: Release
   solution: ResumeForge.slnx
+  azureSubscription: resumeforge-azure # Azure DevOps service connection (workload identity federation)
+  resourceGroup: rg-resumeforge
 
 stages:
   - stage: Build
@@ -93,3 +96,104 @@ stages:
           - publish: $(Build.ArtifactStagingDirectory)/web
             artifact: web
             displayName: Upload web artifact
+
+          # Database migrations as a self-contained executable, so the deploy job needs no SDK or source.
+          - script: |
+              set -euo pipefail
+              dotnet tool restore
+              dotnet restore src/ResumeForge.Web --runtime linux-x64 # the bundle targets the Linux agent
+              dotnet tool run dotnet-ef migrations bundle \
+                --project src/ResumeForge.Infrastructure --startup-project src/ResumeForge.Web \
+                --configuration $(buildConfiguration) --runtime linux-x64 --self-contained \
+                --output $(Build.ArtifactStagingDirectory)/migrations/efbundle
+            displayName: Build migrations bundle
+
+          - publish: $(Build.ArtifactStagingDirectory)/migrations
+            artifact: migrations
+            displayName: Upload migrations artifact
+
+          - publish: infra
+            artifact: infra
+            displayName: Upload infrastructure artifact
+
+  - stage: Deploy
+    displayName: Deploy to Azure
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
+    jobs:
+      - deployment: deploy
+        displayName: Infrastructure, database, app
+        environment: production # add an approval check on this environment to gate releases
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                # Artifacts download automatically to $(Pipeline.Workspace)/<name>.
+
+                # Idempotent: creates what's missing and corrects drift; outputs feed the next steps.
+                # SQL_ADMIN_NAME and SQL_ADMIN_OBJECT_ID are pipeline variables (docs/deployment.md).
+                - task: AzureCLI@2
+                  displayName: Deploy infrastructure (Bicep)
+                  inputs:
+                    azureSubscription: ${{ variables.azureSubscription }}
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      set -euo pipefail
+                      outputs=$(az deployment group create \
+                        --resource-group "$(resourceGroup)" \
+                        --name "resumeforge-$(Build.BuildId)" \
+                        --template-file "$(Pipeline.Workspace)/infra/main.bicep" \
+                        --parameters sqlAdminName="$(SQL_ADMIN_NAME)" sqlAdminObjectId="$(SQL_ADMIN_OBJECT_ID)" \
+                        --query properties.outputs --output json)
+                      for name in webAppName webAppHostName sqlServerFqdn databaseName appIdentityName appIdentityClientId; do
+                        echo "##vso[task.setvariable variable=$name]$(echo "$outputs" | jq -r ".$name.value")"
+                      done
+
+                # Runs as the pipeline's identity, a member of the SQL admin group. No password anywhere.
+                - task: AzureCLI@2
+                  displayName: Migrate database
+                  inputs:
+                    azureSubscription: ${{ variables.azureSubscription }}
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      set -euo pipefail
+                      conn="Server=tcp:$(sqlServerFqdn),1433;Database=$(databaseName);Authentication=Active Directory Default;Encrypt=True;Connect Timeout=60"
+                      bundle="$(Pipeline.Workspace)/migrations/efbundle"
+                      chmod +x "$bundle"
+                      # The app's startup code needs a connection string to build; give it the same one.
+                      ConnectionStrings__DefaultConnection="$conn" "$bundle" --connection "$conn"
+
+                - task: AzureCLI@2
+                  displayName: Grant the app database access
+                  inputs:
+                    azureSubscription: ${{ variables.azureSubscription }}
+                    scriptType: pscore
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      $ErrorActionPreference = 'Stop'
+                      $token = az account get-access-token --resource https://database.windows.net/ --query accessToken --output tsv
+                      # A Microsoft Entra principal's SQL SID is its client ID's bytes.
+                      $sid = '0x' + [BitConverter]::ToString(([guid]'$(appIdentityClientId)').ToByteArray()).Replace('-', '')
+                      Invoke-Sqlcmd -ServerInstance '$(sqlServerFqdn)' -Database '$(databaseName)' -AccessToken $token `
+                        -InputFile '$(Pipeline.Workspace)/infra/sql/grant-app-access.sql' `
+                        -Variable "AppName=$(appIdentityName)", "Sid=$sid"
+
+                - task: AzureWebApp@1
+                  displayName: Deploy web app
+                  inputs:
+                    azureSubscription: ${{ variables.azureSubscription }}
+                    appType: webAppLinux
+                    appName: $(webAppName)
+                    package: $(Pipeline.Workspace)/web
+
+                # The free plan cold-starts and the database may be resuming from pause: allow a few minutes.
+                - script: |
+                    for i in $(seq 1 30); do
+                      status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://$(webAppHostName)/health" || true)
+                      if [ "$status" = "200" ]; then echo "Healthy: https://$(webAppHostName)"; exit 0; fi
+                      echo "Attempt $i: HTTP $status"; sleep 10
+                    done
+                    echo "##vso[task.logissue type=error]https://$(webAppHostName)/health never returned 200"; exit 1
+                  displayName: Smoke test /health

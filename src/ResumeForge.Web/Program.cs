@@ -7,6 +7,7 @@ using ResumeForge.Infrastructure.Ai;
 using ResumeForge.Infrastructure.Persistence;
 using ResumeForge.Web.Components;
 using ResumeForge.Web.Components.Account;
+using ResumeForge.Web.Hosting;
 using ResumeForge.Web.Security;
 using ResumeForge.Web.Services;
 
@@ -78,12 +79,26 @@ builder.Services.ConfigureApplicationCookie(options =>
 
 builder.Services.AddResumeForgeRateLimiting();
 
+// Azure App Service only: real client IPs behind the load balancer, and Application Insights telemetry.
+var onAppService = AzureHosting.IsAppService(builder.Configuration);
+if (onAppService)
+{
+    builder.Services.AddAppServiceForwardedHeaders();
+}
+builder.Services.AddAzureMonitorIfConfigured(builder.Configuration);
+
 // Liveness probe for the pipeline smoke test and App Service health check.
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
+// First, so everything after it (HTTPS redirection, rate limits, logs) sees the visitor's IP and scheme.
+if (onAppService)
+{
+    app.UseForwardedHeaders();
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.UseMigrationsEndPoint();

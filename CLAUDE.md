@@ -12,7 +12,8 @@ tests, docs and a clean PR history are part of the deliverable, not extras.
   Claude via the official Anthropic C# SDK.
 - Code: public GitHub repo `cesar1/ResumeForge`. Boards and Pipelines: private Azure DevOps project
   `cesareozavala/ResumeForge` (pipeline `cesar1.ResumeForge`, defined in `azure-pipelines.yml`).
-- Roadmap and status: README → Roadmap. Design notes: `docs/database.md`, `docs/ai.md`.
+- Roadmap and status: README → Roadmap. Design notes: `docs/architecture.md`, `docs/adr/`, `docs/database.md`,
+  `docs/ai.md`. Hosting: `docs/deployment.md` (Azure, `infra/main.bicep`, deployed by the pipeline from `main`).
 
 ## Commands (Windows)
 
@@ -106,6 +107,15 @@ src/ResumeForge.Web             Blazor UI, Identity, MVC controller for PDFs, DI
   `appsettings.json` holds only non-secret settings.
 - Don't read, print or copy secret values; to check one is set, list secret *names* only.
 - CI generates a random SA password for its throwaway SQL container and marks it secret.
+
+## Infrastructure
+
+- `infra/main.bicep` is the single source of truth for Azure; never change resources by hand in the portal
+  (the next deploy reverts drift). Check a change with `az deployment group what-if` before opening the PR.
+- Keep it on the free tiers unless the owner agrees otherwise, and add no stored credentials: the app uses its
+  managed identity, the pipeline uses workload identity federation.
+- A schema change ships as an EF migration; the pipeline applies it before deploying the code, so migrations
+  must work with the previous version of the app still running.
 
 ## Gotchas
 

@@ -57,6 +57,8 @@ and calls a paid AI model, so both have to be protected from abuse.
   `Cross-Origin-Opener-Policy: same-origin`.
 - The developer exception page is shown only in Development.
 - `appsettings.json` holds no secrets.
+- **Azure** (`infra/main.bicep`): HTTPS only, TLS 1.2 minimum, FTP and basic-auth publishing disabled, SQL
+  accepts Microsoft Entra sign-ins only (no SQL logins or passwords exist), Key Vault uses Azure RBAC.
 
 ### A06 Vulnerable and outdated components
 - The pipeline **fails the build** if `dotnet list package --vulnerable --include-transitive` finds any
@@ -79,13 +81,17 @@ and calls a paid AI model, so both have to be protected from abuse.
 ### A08 Software and data integrity failures
 - Every change reaches `main` through a pull request that has to pass the pipeline (build, all tests,
   vulnerability scan) and be reviewed by the owner.
+- Production is changed only by the pipeline, from `main`. The pipeline's identity is scoped to one resource
+  group and can grant exactly one role (*Key Vault Secrets User*), enforced by an Azure role assignment
+  condition. The app's database user can read and write data but not change the schema.
 - Antiforgery tokens on every form post.
 
 ### A09 Security logging and monitoring failures
 - Every AI request is logged to `AiGenerationLogs` with the user, feature, model and token counts, never
   the prompt text.
-- Failed sign-ins and lockouts are logged by Identity. Application Insights comes with the Azure deployment
-  (milestone 6).
+- Failed sign-ins and lockouts are logged by Identity.
+- In Azure, requests, exceptions, dependency calls and logs go to Application Insights through OpenTelemetry
+  (`Hosting/AzureHosting.cs`). The Log Analytics workspace has a daily cap.
 
 ### A10 Server-side request forgery
 - The server makes outbound calls only to the Anthropic API, through the SDK with a fixed base URL. No user
@@ -104,18 +110,22 @@ AI requests travel over the Blazor connection rather than as separate HTTP reque
 limiter can't see them. That is why the AI service enforces its own limits. A request that fails because of
 a limit or an outage doesn't count against the daily allowance.
 
-> **Behind a proxy (milestone 6):** the per-IP limit uses the connection's remote address. Azure App Service
-> sits behind a load balancer, so the deployment must enable `ForwardedHeaders` (trusting only the App
-> Service front end). Otherwise every visitor shares one IP and one limit.
+**Behind App Service**, the connection's remote address is the platform's front end, not the visitor.
+`Hosting/AzureHosting.cs` turns on forwarded headers when the app runs on App Service (`WEBSITE_SITE_NAME`
+is set) and accepts exactly one `X-Forwarded-For` hop: the entry the front end appends. Addresses a client
+puts in the header itself are ignored, so a visitor can't dodge the limit by inventing new ones.
+Tests: `AppServiceForwardedHeadersTests`.
 
 ## Secrets
 
 - **Locally:** the Anthropic key is in the Web project's user-secrets (`Anthropic:ApiKey`), stored in the
   Windows profile, outside the repository.
 - **In Azure:** set `KeyVault:Uri` and the app loads secrets from Azure Key Vault using
-  `DefaultAzureCredential` (the App Service's managed identity, so there is no credential to store). Name
-  the secret `Anthropic--ApiKey`; Key Vault uses `--` where configuration uses `:`. Give the identity the
-  *Key Vault Secrets User* role.
+  `DefaultAzureCredential` with the app's user-assigned managed identity (`AZURE_CLIENT_ID`), so there is
+  no credential to store. Name the secret `Anthropic--ApiKey`; Key Vault uses `--` where configuration uses
+  `:`. Bicep gives the identity the *Key Vault Secrets User* role. The same identity signs in to SQL.
+- **Deployment:** Azure DevOps reaches Azure through workload identity federation, so there is no client
+  secret. See [`docs/deployment.md`](docs/deployment.md).
 - GitHub secret scanning and push protection are on for the repository.
 - CI never has an API key: tests replace Claude with `FakeAiClient`. The pipeline's throwaway SQL Server
   password is random and marked secret.

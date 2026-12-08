@@ -92,3 +92,58 @@ public class AiBurstLimiterTests
         Assert.True(limiter.TryAcquire("user-b"));  // someone else is unaffected
     }
 }
+
+/// <summary>
+/// As if running in App Service (<c>WEBSITE_SITE_NAME</c> set): the front end appends the visitor's address
+/// to <c>X-Forwarded-For</c>, and the sign-in rate limit must count each visitor separately.
+/// </summary>
+public class AppServiceForwardedHeadersTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+{
+    private readonly WebApplicationFactory<Program> _appService =
+        factory.WithWebHostBuilder(builder => builder.UseSetting("WEBSITE_SITE_NAME", "resumeforge-test"));
+
+    [Fact]
+    public async Task RateLimit_CountsEachForwardedClientSeparately()
+    {
+        using var client = _appService.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        for (var i = 0; i < RateLimits.AccountPostsPerMinute; i++)
+        {
+            using var used = await PostLoginAsync(client, "203.0.113.10:50001");
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, used.StatusCode);
+        }
+
+        using var sameVisitor = await PostLoginAsync(client, "203.0.113.10:50002");
+        using var otherVisitor = await PostLoginAsync(client, "198.51.100.20:50003");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, sameVisitor.StatusCode);
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, otherVisitor.StatusCode);
+    }
+
+    [Fact]
+    public async Task RateLimit_IgnoresAddressesTheClientAddsItself()
+    {
+        using var client = _appService.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        // An attacker rotates a fake first entry; the front end always appends the real address last.
+        for (var i = 0; i < RateLimits.AccountPostsPerMinute; i++)
+        {
+            using var used = await PostLoginAsync(client, $"10.0.0.{i}, 192.0.2.30:40000");
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, used.StatusCode);
+        }
+
+        using var limited = await PostLoginAsync(client, "10.0.0.99, 192.0.2.30:40000");
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+    }
+
+    private static async Task<HttpResponseMessage> PostLoginAsync(HttpClient client, string forwardedFor)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/Account/Login", UriKind.Relative))
+        {
+            Content = new FormUrlEncodedContent([]),
+        };
+        request.Headers.Add("X-Forwarded-For", forwardedFor);
+        request.Headers.Add("X-Forwarded-Proto", "https");
+        return await client.SendAsync(request);
+    }
+}
