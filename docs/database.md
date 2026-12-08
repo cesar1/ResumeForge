@@ -16,6 +16,7 @@ erDiagram
     Profiles ||--o{ Projects : has
     Profiles ||--o{ ResumeVersions : has
     ResumeVersions ||--o{ ResumeVersionItems : includes
+    AspNetUsers ||--o{ AiGenerationLogs : "AI usage"
 
     Profiles {
         int Id PK
@@ -112,6 +113,7 @@ erDiagram
 | `Profiles.RowVersion` | Optimistic concurrency: a save based on stale data fails instead of overwriting |
 | `IX_ResumeVersions_ProfileId` | Listing "my resumes" |
 | `PK_ResumeVersionItems (ResumeVersionId, Type, ItemId)` | An item can only be selected once per resume; the key doubles as the lookup index |
+| `IX_AiGenerationLogs_UserId_CreatedUtc` | "How many AI requests in the last 24 hours?", asked before every AI call |
 
 ## Design decisions
 
@@ -138,6 +140,9 @@ erDiagram
   in the signed-in user's own profile, and rendering ignores IDs whose item has since been deleted
   (covered by `ResumeServiceTests`). Real foreign keys from six tables back to one profile would also hit
   SQL Server's "multiple cascade paths" restriction.
+- **`AiGenerationLogs` holds counts, not content**: user, feature, model, token counts, success, time. No prompt or
+  reply text, so resume content and pasted job descriptions aren't stored twice. Rows cascade-delete with the account.
+  See [`ai.md`](ai.md).
 - **New resumes start with everything selected**; you untick what a given job doesn't need. A bullet only
   appears when its job is selected too.
 

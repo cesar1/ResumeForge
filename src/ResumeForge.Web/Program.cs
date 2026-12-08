@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using ResumeForge.Application.Profiles;
 using ResumeForge.Infrastructure;
+using ResumeForge.Infrastructure.Ai;
 using ResumeForge.Infrastructure.Persistence;
 using ResumeForge.Web.Components;
 using ResumeForge.Web.Components.Account;
@@ -25,7 +26,9 @@ builder.Services.AddAuthentication(options =>
     .AddIdentityCookies();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
-builder.Services.AddInfrastructure(connectionString);
+// AI settings come from the "Anthropic" section: the key from user-secrets locally, Key Vault in Azure.
+builder.Services.AddInfrastructure(connectionString,
+    ai => builder.Configuration.GetSection(ClaudeOptions.SectionName).Bind(ai));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, AuthenticationStateCurrentUser>();
 builder.Services.AddControllers(); // MVC controllers, e.g. the resume PDF download

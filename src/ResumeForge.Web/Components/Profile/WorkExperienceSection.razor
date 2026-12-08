@@ -99,9 +99,24 @@
         ? RunAsync(() => Profiles.AddWorkExperienceAsync(form), Cancel)
         : RunAsync(() => Profiles.UpdateWorkExperienceAsync(editingId!.Value, form), Cancel);
 
-    private void StartAddBullet(int jobId) { bulletForm = new BulletInput(); editingBullet = (jobId, 0); ClearError(); }
-    private void StartEditBullet(int jobId, BulletView bullet) { bulletForm = new BulletInput { Text = bullet.Text }; editingBullet = (jobId, bullet.Id); ClearError(); }
-    private void CancelBullet() => editingBullet = null;
+    // The draft before the AI rewrite replaced it (null = nothing to undo).
+    private string? previousBullet;
+
+    private void StartAddBullet(int jobId) { bulletForm = new BulletInput(); previousBullet = null; editingBullet = (jobId, 0); ClearError(); }
+    private void StartEditBullet(int jobId, BulletView bullet) { bulletForm = new BulletInput { Text = bullet.Text }; previousBullet = null; editingBullet = (jobId, bullet.Id); ClearError(); }
+    private void CancelBullet() { editingBullet = null; previousBullet = null; }
+
+    private Task ImproveBulletAsync(int jobId) => SuggestAsync(() => Ai.ImproveBulletAsync(jobId, bulletForm.Text), rewrite =>
+    {
+        previousBullet ??= bulletForm.Text;
+        bulletForm.Text = rewrite;
+    });
+
+    private void UndoImprove()
+    {
+        bulletForm.Text = previousBullet ?? "";
+        previousBullet = null;
+    }
 
     private Task SaveBulletAsync(int jobId) => editingBullet!.Value.BulletId == 0
         ? RunAsync(() => Profiles.AddBulletAsync(jobId, bulletForm), CancelBullet)
@@ -157,8 +172,17 @@
                            placeholder="Did X, using Y, which resulted in Z." />
             <div class="form-text">@bulletForm.Text.Length / @ResumeForge.Domain.Profiles.FieldLengths.Bullet characters</div>
             <ValidationMessage For="() => bulletForm.Text" />
-            <button type="submit" class="btn btn-sm btn-primary mt-1" disabled="@Busy">Save bullet</button>
-            <button type="button" class="btn btn-sm btn-link mt-1" @onclick="CancelBullet">Cancel</button>
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+                <button type="submit" class="btn btn-sm btn-primary" disabled="@(Busy || AiBusy)">Save bullet</button>
+                <AiButton Busy="AiBusy" Disabled="@string.IsNullOrWhiteSpace(bulletForm.Text)" Label="Improve with AI"
+                          OnClick="() => ImproveBulletAsync(jobId)" />
+                @if (previousBullet is not null)
+                {
+                    <button type="button" class="btn btn-sm btn-link p-0" @onclick="UndoImprove">Undo</button>
+                    <span class="form-text mt-0">AI rewrite: check it kept your facts, then Save.</span>
+                }
+                <button type="button" class="btn btn-sm btn-link" @onclick="CancelBullet">Cancel</button>
+            </div>
         </EditForm>
     };
 }

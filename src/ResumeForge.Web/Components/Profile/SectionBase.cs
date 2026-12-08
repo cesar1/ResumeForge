@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using ResumeForge.Application.Ai;
 using ResumeForge.Application.Profiles;
 using ResumeForge.Domain.Common;
 
@@ -60,6 +61,44 @@ public abstract class SectionBase : ComponentBase
     }
 
     protected void ClearError() => Error = null;
+
+    [Inject] protected IAiAssistService Ai { get; set; } = null!;
+
+    /// <summary>True while an AI suggestion is being generated (can take several seconds).</summary>
+    protected bool AiBusy { get; private set; }
+
+    /// <summary>
+    /// Asks the AI for a suggestion and hands it to <paramref name="apply"/>, which puts it into the
+    /// form. Nothing is saved: the user reviews the text and saves it themselves.
+    /// </summary>
+    protected async Task SuggestAsync(Func<Task<string>> request, Action<string> apply)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(apply);
+        if (AiBusy)
+        {
+            return;
+        }
+
+        AiBusy = true;
+        Error = null;
+        try
+        {
+            apply(await request());
+        }
+        catch (Exception ex) when (ex is AiUnavailableException or DomainValidationException)
+        {
+            Error = ex.Message;
+        }
+        catch (NotFoundException)
+        {
+            Error = "That item no longer exists. Reload the page to see the latest data.";
+        }
+        finally
+        {
+            AiBusy = false;
+        }
+    }
 
     /// <summary>Formats an optional month for display, e.g. "Mar 2019".</summary>
     protected static string Month(DateOnly? date) =>

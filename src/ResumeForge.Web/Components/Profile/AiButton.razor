@@ -1,0 +1,21 @@
+@* A small "ask the AI" button with a spinner, used wherever a suggestion can be requested. *@
+
+<button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(Busy || Disabled)" @onclick="OnClick"
+        aria-live="polite" title="Suggests text using Claude. Nothing is saved until you click Save.">
+    @if (Busy)
+    {
+        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+        <span>Thinking…</span>
+    }
+    else
+    {
+        <span aria-hidden="true">✨</span> @Label
+    }
+</button>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback OnClick { get; set; }
+}

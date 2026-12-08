@@ -11,6 +11,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 {
     public DbSet<Profile> Profiles => Set<Profile>();
     public DbSet<ResumeVersion> ResumeVersions => Set<ResumeVersion>();
+    public DbSet<AiGenerationLog> AiGenerationLogs => Set<AiGenerationLog>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

@@ -32,6 +32,8 @@ else
 
     <div class="row g-4">
         <div class="col-lg-5">
+            <TailorPanel ResumeId="Id" Profile="profile" OnApplySelection="ApplySuggestedSelection" OnProfileChanged="ProfileChanged" />
+
             <EditForm Model="form" OnValidSubmit="SaveAsync" FormName="resume">
                 <DataAnnotationsValidator />
                 <ErrorAlert Message="@error" />
@@ -147,6 +149,11 @@ else
 
     private void SelectAll() { form.Items = [.. ResumeSelection.AllItems(profile!)]; dirty = true; }
     private void SelectNone() { form.Items = []; dirty = true; }
+
+    private void ApplySuggestedSelection(IReadOnlySet<ResumeItemRef> items) { form.Items = [.. items]; dirty = true; }
+
+    // An accepted AI suggestion changed the profile (summary or a bullet): show it in the list and the preview.
+    private void ProfileChanged(ProfileView updated) { profile = updated; previewStamp++; }
 
     private async Task SaveAsync()
     {
