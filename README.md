@@ -6,7 +6,7 @@ every suggestion before it's saved. Export to PDF.
 
 Built with C# / .NET 10, Blazor, SQL Server and Azure DevOps.
 
-> **Status:** Milestone 3 — sign-in, the profile editor, and named resume versions with live PDF preview and download work end to end. See [Roadmap](#roadmap).
+> **Status:** Milestone 4 — profile editor, resume versions with live PDF preview, and Claude-powered suggestions (summary, bullet rewrites, tailor-to-job) work end to end. See [Roadmap](#roadmap).
 
 [![Build Status](https://dev.azure.com/cesareozavala/ResumeForge/_apis/build/status/cesar1.ResumeForge?branchName=main)](https://dev.azure.com/cesareozavala/ResumeForge/_build/latest?definitionId=1&branchName=main)
 
@@ -28,9 +28,10 @@ Built with C# / .NET 10, Blazor, SQL Server and Azure DevOps.
 | SDLC | Azure Boards epics/stories/sprints, Definition of Done, release notes |
 | Git | Branch policies, PR-only merges to `main`, Conventional Commits, release tags |
 | Azure DevOps | `azure-pipelines.yml` multi-stage YAML: build, test, coverage, vulnerability scan, artifact |
-| Unit testing | `tests/ResumeForge.UnitTests` (xUnit: domain rules, form validation); `tests/ResumeForge.IntegrationTests` (real SQL Server: persistence, concurrency, cross-user isolation) |
-| Technical docs | This README, `docs/architecture.md`, ADRs, `SECURITY.md` *(in progress)* |
-| Secure coding | Per-user data isolation (tested), unsafe-URL rejection, server-side validation behind every form; Key Vault, rate limiting, CI scans *(milestone 5)* |
+| AI integration | Claude via the official Anthropic C# SDK behind an interface: structured JSON output, effort tuning, refusal fallback, per-user daily limit — see [`docs/ai.md`](docs/ai.md) |
+| Unit testing | `tests/ResumeForge.UnitTests` (xUnit: domain rules, form validation, prompt building and reply validation); `tests/ResumeForge.IntegrationTests` (real SQL Server: persistence, concurrency, cross-user isolation, AI limits with a fake model) |
+| Technical docs | This README, [`docs/database.md`](docs/database.md), [`docs/ai.md`](docs/ai.md), `SECURITY.md` *(milestone 5)* |
+| Secure coding | Per-user data isolation (tested), unsafe-URL rejection, server-side validation behind every form; AI: server-side key, no contact details sent, prompt-injection fencing, reply validation, usage limits; Key Vault, rate limiting, CI scans *(milestone 5)* |
 
 ## Solution layout
 
@@ -61,6 +62,9 @@ dotnet run --project src/ResumeForge.Web # then open http://localhost:5182, regi
 PDFs are generated with [QuestPDF](https://www.questpdf.com/) under its free Community license (fine for
 individuals and companies under $1M annual revenue).
 
+AI suggestions need an Anthropic API key, stored with user-secrets: see [`docs/ai.md`](docs/ai.md#configuring-a-key-locally).
+Everything else works without one, and the tests never call the API.
+
 Local accounts don't send real email yet: after registering, use the "Click here to confirm your account" link on the confirmation page.
 
 ## Roadmap
@@ -68,6 +72,6 @@ Local accounts don't send real email yet: after registering, use the "Click here
 1. ✅ Solution skeleton, CI pipeline, first tests
 2. ✅ Domain model, SQL Server schema, Identity, profile editor
 3. ✅ Resume versions, live preview and PDF export
-4. Claude integration: summary, bullet rewrite, tailor-to-job
+4. ✅ Claude integration: summary, bullet rewrite, tailor-to-job
 5. Security hardening and `SECURITY.md`
 6. Azure deployment, monitoring, full docs
