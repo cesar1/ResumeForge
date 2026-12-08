@@ -6,7 +6,7 @@ every suggestion before it's saved. Export to PDF.
 
 Built with C# / .NET 10, Blazor, SQL Server and Azure DevOps.
 
-> **Status:** Milestone 4 — profile editor, resume versions with live PDF preview, and Claude-powered suggestions (summary, bullet rewrites, tailor-to-job) work end to end. See [Roadmap](#roadmap).
+> **Status:** Milestone 5 — profile editor, resume versions with live PDF preview, and Claude-powered suggestions (summary, bullet rewrites, tailor-to-job) work end to end, behind security hardening mapped to the OWASP Top 10 in [`SECURITY.md`](SECURITY.md). See [Roadmap](#roadmap).
 
 [![Build Status](https://dev.azure.com/cesareozavala/ResumeForge/_apis/build/status/cesar1.ResumeForge?branchName=main)](https://dev.azure.com/cesareozavala/ResumeForge/_build/latest?definitionId=1&branchName=main)
 
@@ -27,11 +27,11 @@ Built with C# / .NET 10, Blazor, SQL Server and Azure DevOps.
 | SQL Server & DB design | EF Core code-first schema, migrations, check constraints, indexes, rowversion concurrency — see [`docs/database.md`](docs/database.md) (ERD + design decisions) |
 | SDLC | Azure Boards epics/stories/sprints, Definition of Done, release notes |
 | Git | Branch policies, PR-only merges to `main`, Conventional Commits, release tags |
-| Azure DevOps | `azure-pipelines.yml` multi-stage YAML: build, test, coverage, vulnerability scan, artifact |
+| Azure DevOps | `azure-pipelines.yml` multi-stage YAML: build, test, coverage, vulnerability scan (fails the build), artifact |
 | AI integration | Claude via the official Anthropic C# SDK behind an interface: structured JSON output, effort tuning, refusal fallback, per-user daily limit — see [`docs/ai.md`](docs/ai.md) |
 | Unit testing | `tests/ResumeForge.UnitTests` (xUnit: domain rules, form validation, prompt building and reply validation); `tests/ResumeForge.IntegrationTests` (real SQL Server: persistence, concurrency, cross-user isolation, AI limits with a fake model) |
-| Technical docs | This README, [`docs/database.md`](docs/database.md), [`docs/ai.md`](docs/ai.md), [`CLAUDE.md`](CLAUDE.md) (working conventions for AI coding assistants), `SECURITY.md` *(milestone 5)* |
-| Secure coding | Per-user data isolation (tested), unsafe-URL rejection, server-side validation behind every form; AI: server-side key, no contact details sent, prompt-injection fencing, reply validation, usage limits; Key Vault, rate limiting, CI scans *(milestone 5)* |
+| Technical docs | This README, [`docs/database.md`](docs/database.md), [`docs/ai.md`](docs/ai.md), [`CLAUDE.md`](CLAUDE.md) (working conventions for AI coding assistants), [`SECURITY.md`](SECURITY.md) (OWASP Top 10 mapping) |
+| Secure coding | Per-user data isolation (tested), unsafe-URL rejection, server-side validation behind every form; AI: server-side key, no contact details sent, prompt-injection fencing, reply validation, usage limits; strict CSP and security headers, rate limiting, account lockout, Key Vault, CodeQL and Dependabot — see [`SECURITY.md`](SECURITY.md) |
 
 ## Solution layout
 
@@ -73,5 +73,5 @@ Local accounts don't send real email yet: after registering, use the "Click here
 2. ✅ Domain model, SQL Server schema, Identity, profile editor
 3. ✅ Resume versions, live preview and PDF export
 4. ✅ Claude integration: summary, bullet rewrite, tailor-to-job
-5. Security hardening and `SECURITY.md`
+5. ✅ Security hardening and [`SECURITY.md`](SECURITY.md)
 6. Azure deployment, monitoring, full docs
