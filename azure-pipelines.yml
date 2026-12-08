@@ -173,6 +173,9 @@ stages:
                     scriptLocation: inlineScript
                     inlineScript: |
                       $ErrorActionPreference = 'Stop'
+                      # Invoke-Sqlcmd isn't preinstalled on the Linux agent. Version 22+ supports -AccessToken.
+                      Install-Module SqlServer -MinimumVersion 22.0 -Scope CurrentUser -Force -AllowClobber
+                      Import-Module SqlServer
                       $token = az account get-access-token --resource https://database.windows.net/ --query accessToken --output tsv
                       # A Microsoft Entra principal's SQL SID is its client ID's bytes.
                       $sid = '0x' + [BitConverter]::ToString(([guid]'$(appIdentityClientId)').ToByteArray()).Replace('-', '')
