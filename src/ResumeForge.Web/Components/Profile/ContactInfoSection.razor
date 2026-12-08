@@ -60,7 +60,18 @@
                     <div class="col-12">
                         <label class="form-label" for="summary">Professional summary</label>
                         <InputTextArea id="summary" class="form-control" rows="4" @bind-Value="form.Summary" />
-                        <div class="form-text">2–4 sentences. In a later version the AI assistant can draft this for you.</div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+                            <span class="form-text mt-0">2–4 sentences.</span>
+                            @if (Profile is not null)
+                            {
+                                <AiButton Busy="AiBusy" Label="Draft with AI" OnClick="DraftSummaryAsync" />
+                                @if (previousSummary is not null)
+                                {
+                                    <button type="button" class="btn btn-sm btn-link p-0" @onclick="UndoDraft">Undo</button>
+                                    <span class="form-text mt-0">AI draft: check every fact, then Save.</span>
+                                }
+                            }
+                        </div>
                         <ValidationMessage For="() => form.Summary" />
                     </div>
                 </div>
@@ -97,13 +108,29 @@
         }
     }
 
+    // What the summary said before the AI draft replaced it (null = no draft to undo).
+    private string? previousSummary;
+
     private void StartEdit()
     {
         form = P.ToInput();
+        previousSummary = null;
         editing = true;
         ClearError();
     }
 
+    private Task DraftSummaryAsync() => SuggestAsync(() => Ai.DraftSummaryAsync(), draft =>
+    {
+        previousSummary ??= form.Summary ?? "";
+        form.Summary = draft;
+    });
+
+    private void UndoDraft()
+    {
+        form.Summary = previousSummary;
+        previousSummary = null;
+    }
+
     private Task SaveAsync() =>
-        RunAsync(() => Profiles.SaveContactInfoAsync(form, Profile?.Version), () => editing = false);
+        RunAsync(() => Profiles.SaveContactInfoAsync(form, Profile?.Version), () => { editing = false; previousSummary = null; });
 }

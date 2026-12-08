@@ -1,0 +1,172 @@
+@* "Tailor to a job": paste a posting, get suggestions, apply the ones you agree with. *@
+@using ResumeForge.Application.Ai
+@using ResumeForge.Domain.Common
+@using ResumeForge.Domain.Resumes
+@inject IAiAssistService Ai
+@inject IProfileService Profiles
+
+<details class="card mb-3" open="@(suggestion is not null)">
+    <summary class="card-header"><span aria-hidden="true">✨</span> Tailor to a job posting</summary>
+    <div class="card-body">
+        <ErrorAlert Message="@error" />
+
+        <EditForm Model="input" OnValidSubmit="AnalyzeAsync" FormName="tailor">
+            <DataAnnotationsValidator />
+            <label class="form-label" for="jobDescription">Job description</label>
+            <InputTextArea id="jobDescription" class="form-control" rows="6" @bind-Value="input.JobDescription"
+                           placeholder="Paste the full job posting here." />
+            <ValidationMessage For="() => input.JobDescription" />
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                <button type="submit" class="btn btn-sm btn-primary" disabled="@busy">
+                    @if (busy)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                        <span>Analyzing… (up to a minute)</span>
+                    }
+                    else
+                    {
+                        <span>Suggest changes</span>
+                    }
+                </button>
+                @if (remaining is not null)
+                {
+                    <small class="text-muted">@remaining AI requests left in the last 24 hours</small>
+                }
+            </div>
+            <div class="form-text">The posting is sent to Claude (Anthropic) for analysis and is not stored. Your name and contact details are not sent.</div>
+        </EditForm>
+
+        @if (suggestion is not null)
+        {
+            <hr />
+            <p class="small text-muted mb-2">Suggestions only: nothing changes until you apply it.</p>
+
+            @if (suggestion.MatchedSkills.Count > 0)
+            {
+                <h3 class="h6">You match</h3>
+                <p>@foreach (var s in suggestion.MatchedSkills) { <span class="badge text-bg-success me-1 mb-1">@s</span> }</p>
+            }
+            @if (suggestion.MissingSkills.Count > 0)
+            {
+                <h3 class="h6">Gaps to address</h3>
+                <p class="mb-1">@foreach (var s in suggestion.MissingSkills) { <span class="badge text-bg-warning me-1 mb-1">@s</span> }</p>
+                <p class="small text-muted">Only add these to your profile if they're true; consider mentioning them in a cover letter instead.</p>
+            }
+
+            <h3 class="h6 mt-3">What to include</h3>
+            <p class="mb-1">Keep @suggestion.RecommendedItems.Count of @ResumeSelection.AllItems(Profile).Count() profile items for this job.</p>
+            <button type="button" class="btn btn-sm btn-outline-primary" @onclick="ApplySelection">Tick the suggested items</button>
+            <span class="small text-muted ms-1">then Save to update the preview.</span>
+
+            @if (!string.IsNullOrEmpty(suggestion.Summary))
+            {
+                <h3 class="h6 mt-3">Summary for this job</h3>
+                <blockquote class="border-start ps-2 small">@suggestion.Summary</blockquote>
+                @if (summaryApplied)
+                {
+                    <span class="text-success small">Saved to your profile.</span>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-sm btn-outline-primary" disabled="@busy" @onclick="UseSummaryAsync">Use as my summary</button>
+                    <span class="small text-muted ms-1">Replaces your profile summary (shown on all resumes).</span>
+                }
+            }
+
+            @if (suggestion.BulletRewrites.Count > 0)
+            {
+                <h3 class="h6 mt-3">Bullet rewrites</h3>
+                <p class="small text-muted">Accepting one updates that bullet in your profile, so every resume uses it.</p>
+                <ul class="list-unstyled">
+                    @foreach (var r in suggestion.BulletRewrites)
+                    {
+                        <li class="mb-2 border rounded p-2 small" @key="r.BulletId">
+                            <div class="text-muted text-decoration-line-through">@r.Original</div>
+                            <div>@r.Suggested</div>
+                            @if (appliedBullets.Contains(r.BulletId))
+                            {
+                                <span class="text-success">Accepted.</span>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-primary mt-1" disabled="@busy" @onclick="() => AcceptBulletAsync(r)">Accept</button>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        }
+    </div>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public int ResumeId { get; set; }
+    [Parameter, EditorRequired] public ProfileView Profile { get; set; } = null!;
+
+    /// <summary>Puts the suggested items into the editor's checkboxes (the editor saves them).</summary>
+    [Parameter] public EventCallback<IReadOnlySet<ResumeItemRef>> OnApplySelection { get; set; }
+
+    /// <summary>Raised after an accepted suggestion changed the profile, so the page can refresh.</summary>
+    [Parameter] public EventCallback<ProfileView> OnProfileChanged { get; set; }
+
+    private readonly TailorInput input = new();
+    private readonly HashSet<int> appliedBullets = [];
+    private TailoringSuggestion? suggestion;
+    private bool busy, summaryApplied;
+    private string? error;
+    private int? remaining;
+
+    protected override async Task OnInitializedAsync() => remaining = await Ai.RemainingRequestsAsync();
+
+    private Task AnalyzeAsync() => RunAsync(async () =>
+    {
+        suggestion = await Ai.TailorAsync(ResumeId, input);
+        appliedBullets.Clear();
+        summaryApplied = false;
+    });
+
+    private Task ApplySelection() => OnApplySelection.InvokeAsync(suggestion!.RecommendedItems);
+
+    private Task UseSummaryAsync() => RunAsync(async () =>
+    {
+        var contact = Profile.ToInput();
+        contact.Summary = suggestion!.Summary;
+        await OnProfileChanged.InvokeAsync(await Profiles.SaveContactInfoAsync(contact, Profile.Version));
+        summaryApplied = true;
+    });
+
+    private Task AcceptBulletAsync(BulletRewrite rewrite) => RunAsync(async () =>
+    {
+        var updated = await Profiles.UpdateBulletAsync(rewrite.WorkExperienceId, rewrite.BulletId, new BulletInput { Text = rewrite.Suggested });
+        appliedBullets.Add(rewrite.BulletId);
+        await OnProfileChanged.InvokeAsync(updated);
+    });
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (busy)
+        {
+            return;
+        }
+
+        busy = true;
+        error = null;
+        try
+        {
+            await action();
+        }
+        catch (Exception ex) when (ex is AiUnavailableException or DomainValidationException or ConcurrencyConflictException)
+        {
+            error = ex.Message;
+        }
+        catch (NotFoundException)
+        {
+            error = "Something this suggestion refers to no longer exists. Reload the page and try again.";
+        }
+        finally
+        {
+            busy = false;
+            remaining = await Ai.RemainingRequestsAsync();
+        }
+    }
+}
