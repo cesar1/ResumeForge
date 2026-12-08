@@ -1,7 +1,7 @@
 // ResumeForge infrastructure: everything the app needs in one resource group, sized to Azure's free tiers.
 // Deployed by the pipeline (azure-pipelines.yml, Deploy stage); see docs/deployment.md.
 //
-// No secrets live here or in app settings: the app reaches SQL and Key Vault with its managed identity,
+// No secrets live here or in app settings: the app reaches SQL and Key Vault with a managed identity,
 // SQL accepts Microsoft Entra sign-ins only, and the Anthropic key is added to Key Vault by hand.
 
 targetScope = 'resourceGroup'
@@ -59,6 +59,16 @@ resource appInsights 'Microsoft.Insights/components@2020-02-02' = {
   }
 }
 
+// ---------- Identity ----------
+
+// User-assigned rather than system-assigned because its client ID is known here: the pipeline creates the
+// app's database user from it (WITH SID), which needs no directory lookup and so no Microsoft Graph
+// permissions for the SQL server or the pipeline.
+resource appIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: '${appName}-id-${suffix}'
+  location: location
+}
+
 // ---------- Secrets ----------
 
 resource keyVault 'Microsoft.KeyVault/vaults@2023-07-01' = {
@@ -74,11 +84,11 @@ resource keyVault 'Microsoft.KeyVault/vaults@2023-07-01' = {
 }
 
 resource webAppReadsSecrets 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(keyVault.id, webApp.id, keyVaultSecretsUserRoleId)
+  name: guid(keyVault.id, appIdentity.id, keyVaultSecretsUserRoleId)
   scope: keyVault
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', keyVaultSecretsUserRoleId)
-    principalId: webApp.identity.principalId
+    principalId: appIdentity.properties.principalId
     principalType: 'ServicePrincipal'
   }
 }
@@ -151,7 +161,10 @@ resource webApp 'Microsoft.Web/sites@2023-12-01' = {
   name: webAppName
   location: location
   kind: 'app,linux'
-  identity: { type: 'SystemAssigned' }
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: { '${appIdentity.id}': {} }
+  }
   properties: {
     serverFarmId: plan.id
     httpsOnly: true
@@ -165,6 +178,7 @@ resource webApp 'Microsoft.Web/sites@2023-12-01' = {
       ftpsState: 'Disabled'
       appSettings: [
         { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
+        { name: 'AZURE_CLIENT_ID', value: appIdentity.properties.clientId } // DefaultAzureCredential (Key Vault) uses this identity
         { name: 'KeyVault__Uri', value: keyVault.properties.vaultUri }
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsights.properties.ConnectionString }
       ]
@@ -173,7 +187,7 @@ resource webApp 'Microsoft.Web/sites@2023-12-01' = {
           name: 'DefaultConnection'
           type: 'SQLAzure'
           // Managed identity: no password. Connect Timeout covers resuming a paused serverless database.
-          connectionString: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${databaseName};Authentication=Active Directory Managed Identity;Encrypt=True;Connect Timeout=60'
+          connectionString: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${databaseName};Authentication=Active Directory Managed Identity;User Id=${appIdentity.properties.clientId};Encrypt=True;Connect Timeout=60'
         }
       ]
     }
@@ -198,3 +212,5 @@ output webAppHostName string = webApp.properties.defaultHostName
 output sqlServerFqdn string = sqlServer.properties.fullyQualifiedDomainName
 output databaseName string = database.name
 output keyVaultName string = keyVault.name
+output appIdentityName string = appIdentity.name
+output appIdentityClientId string = appIdentity.properties.clientId

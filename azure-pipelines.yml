@@ -146,7 +146,7 @@ stages:
                         --template-file "$(Pipeline.Workspace)/infra/main.bicep" \
                         --parameters sqlAdminName="$(SQL_ADMIN_NAME)" sqlAdminObjectId="$(SQL_ADMIN_OBJECT_ID)" \
                         --query properties.outputs --output json)
-                      for name in webAppName webAppHostName sqlServerFqdn databaseName; do
+                      for name in webAppName webAppHostName sqlServerFqdn databaseName appIdentityName appIdentityClientId; do
                         echo "##vso[task.setvariable variable=$name]$(echo "$outputs" | jq -r ".$name.value")"
                       done
 
@@ -174,8 +174,11 @@ stages:
                     inlineScript: |
                       $ErrorActionPreference = 'Stop'
                       $token = az account get-access-token --resource https://database.windows.net/ --query accessToken --output tsv
+                      # A Microsoft Entra principal's SQL SID is its client ID's bytes.
+                      $sid = '0x' + [BitConverter]::ToString(([guid]'$(appIdentityClientId)').ToByteArray()).Replace('-', '')
                       Invoke-Sqlcmd -ServerInstance '$(sqlServerFqdn)' -Database '$(databaseName)' -AccessToken $token `
-                        -InputFile '$(Pipeline.Workspace)/infra/sql/grant-app-access.sql' -Variable 'AppName=$(webAppName)'
+                        -InputFile '$(Pipeline.Workspace)/infra/sql/grant-app-access.sql' `
+                        -Variable "AppName=$(appIdentityName)", "Sid=$sid"
 
                 - task: AzureWebApp@1
                   displayName: Deploy web app
