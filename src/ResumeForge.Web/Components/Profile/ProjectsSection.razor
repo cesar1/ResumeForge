@@ -26,7 +26,7 @@
                             {
                                 <a class="ms-2" href="@item.Url" target="_blank" rel="noopener noreferrer">Link</a>
                             }
-                            @if (!string.IsNullOrEmpty(item.Description)) { <div style="white-space: pre-line">@item.Description</div> }
+                            @if (!string.IsNullOrEmpty(item.Description)) { <div class="rf-pre-line">@item.Description</div> }
                         </div>
                         <RowActions ItemName="@item.Name" IsFirst="isFirst" IsLast="isLast" Disabled="@(Busy || editingId is not null)"
                                     OnMove="offset => RunAsync(() => Profiles.MoveProjectAsync(item.Id, offset))"
